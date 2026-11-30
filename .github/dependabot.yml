@@ -17,6 +17,10 @@ updates:
   - package-ecosystem: npm
     directory: /angular
     schedule: { interval: weekly, day: monday }
+    ignore:
+      # Angular pins a supported TypeScript range. Major bumps come with the next Angular major (ng update).
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       angular: { patterns: ["@angular/*", "@angular-devkit/*", "typescript", "rxjs", "zone.js"] }
       dev-tooling: { patterns: ["*"] }

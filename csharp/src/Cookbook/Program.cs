@@ -2,6 +2,7 @@
 //   dotnet run --project src/Cookbook -- 01-prompt-chaining
 //   dotnet run --project src/Cookbook -- 02-routing '{"user_input": "Move my 1:1 to Friday"}'
 //   LLM_PROVIDER=openai dotnet run --project src/Cookbook -- 03-parallelization
+//   dotnet run --project src/Cookbook -- eval-routing-accuracy        # runs the golden set
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cookbook;
@@ -18,9 +19,13 @@ if (args.Length > 1)
 {
     input = JsonNode.Parse(args[1])!.AsObject();
 }
+else if (args[0].StartsWith("eval-", StringComparison.Ordinal))
+{
+    input = new JsonObject(); // evals default to their golden set
+}
 else
 {
-    input = (JsonObject)new Recipe($"workflows/{args[0]}").Cases()[0].Input.DeepClone();
+    input = (JsonObject)new Recipe(Registry.RecipePath(args[0])).Cases()[0].Input.DeepClone();
     input.Remove("today"); // live runs use the real date
 }
 

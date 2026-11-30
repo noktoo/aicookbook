@@ -1,6 +1,6 @@
 # Porting guide
 
-Every language implementation follows the same rules, so recipes behave the same everywhere and share one set of tests.
+Every language implementation follows the same rules, so recipes behave the same everywhere and share one set of tests. The reasoning behind these rules is in [the ADRs](adr/README.md).
 
 ## 1. Shared assets are the source of truth
 
@@ -43,6 +43,7 @@ Why not a framework (LangChain, Semantic Kernel, Spring AI …)? The cookbook sh
 - Signature: `run(llm, input) -> result`, with `input` and `result` exactly as described in the recipe's README.
 - JSON field names stay `snake_case` in every language, so results can be compared across languages and the HTTP contract stays the same. Use attributes or naming strategies (`[JsonPropertyName]`, Jackson `SNAKE_CASE`) instead of renaming.
 - No global client and no state carried between runs.
+- Each language has one registry that maps a recipe **id** to its `run` function. Ids are the folder names: `01-prompt-chaining` for `recipes/workflows/01-prompt-chaining`, and `eval-<name>` for `recipes/evals/<name>` (helper `recipePath(id)`). CLI, server and tests all go through this registry.
 - Log every step (start, schema name, decision) through the language's standard logger.
 
 ## 4. Tests

@@ -11,7 +11,7 @@ public class WorkflowTests
     {
         var data = new TheoryData<string, string>();
         foreach (var id in Registry.Workflows.Keys)
-            foreach (var fixture in new Recipe($"workflows/{id}").Cases())
+            foreach (var fixture in new Recipe(Registry.RecipePath(id)).Cases())
                 data.Add(id, fixture.Id);
         return data;
     }
@@ -20,7 +20,7 @@ public class WorkflowTests
     [MemberData(nameof(Cases))]
     public async Task FixtureCase(string recipeId, string caseId)
     {
-        var fixture = new Recipe($"workflows/{recipeId}").Cases().Single(c => c.Id == caseId);
+        var fixture = new Recipe(Registry.RecipePath(recipeId)).Cases().Single(c => c.Id == caseId);
         var result = await Registry.Workflows[recipeId](new MockLlmClient(fixture.Mock), fixture.Input, CancellationToken.None);
         AssertSubset(fixture.Expect, result, "$");
     }

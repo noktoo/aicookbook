@@ -57,6 +57,14 @@ The response is built **deterministically in code**, not by the LLM. The text mu
 - Low confidence and unsupported requests are explicit statuses instead of `None`.
 - The `modify_event` prompt now gets `today` too, so relative dates ("Wednesday") resolve correctly.
 
+## Production notes
+
+- **Route with a small model.** Classification rarely needs the largest model. Measure it with [`recipes/evals/routing-accuracy`](../../evals/routing-accuracy) before and after switching.
+- **Tune the confidence threshold with data**, not by feel: look at the eval's failures and at the production `low_confidence` rate.
+- **Plan the fallback.** `low_confidence` and `unsupported` need a user-facing answer (ask back, hand over to a human, generic handler) and should never fail silently.
+- **Handlers are the trust boundary.** Each handler gets only the tools and permissions for its route (least privilege). The router decides *which* code runs, never *what it is allowed to do*.
+- **Log the route decision** (type, confidence) per request. It is the most useful metric for this pattern.
+
 ## See also (official implementations)
 
 - Python, Anthropic: [basic_workflows.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/basic_workflows.ipynb)

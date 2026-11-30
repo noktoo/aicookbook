@@ -46,8 +46,10 @@ Idiomatic concurrency per language: `ThreadPoolExecutor` (Python, sync SDK clien
 
 ## Production notes
 
-- An LLM-based injection check is **one** layer, not a security boundary. Keep least-privilege tools and output validation on top of it.
-- A common variant runs the guardrails at the same time as the actual work and throws the result away if a check fails.
+- **Limit concurrency** per user and globally. Parallel calls multiply rate-limit usage (429).
+- **Decide how to handle partial failure.** If one guardrail times out, fail closed (reject) for security checks and fail open only where that is safe.
+- **Speculative execution**: start the main step alongside the guardrails and discard its result on failure. This cuts latency but pays for discarded calls, so measure first.
+- **The injection check is a signal, not a boundary.** Keep least-privilege tools and output validation on top of it. See OWASP LLM01 in [docs/best-practices.md](../../../docs/best-practices.md#6-security).
 
 ## See also (official implementations)
 

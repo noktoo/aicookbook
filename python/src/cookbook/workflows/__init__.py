@@ -1,5 +1,6 @@
 """Registry: recipe id -> run(llm, input)."""
 
+from cookbook.evals import routing_accuracy
 from cookbook.workflows import orchestrator_workers, parallelization, prompt_chaining, routing
 
 WORKFLOWS = {
@@ -7,4 +8,10 @@ WORKFLOWS = {
     "02-routing": routing.run,
     "03-parallelization": parallelization.run,
     "04-orchestrator-workers": orchestrator_workers.run,
+    "eval-routing-accuracy": routing_accuracy.run,
 }
+
+
+def recipe_path(recipe_id: str) -> str:
+    """Maps a registry id to its asset folder: eval-* -> evals/*, everything else -> workflows/*."""
+    return f"evals/{recipe_id.removeprefix('eval-')}" if recipe_id.startswith("eval-") else f"workflows/{recipe_id}"

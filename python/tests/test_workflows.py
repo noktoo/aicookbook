@@ -8,7 +8,7 @@ import pytest
 
 from cookbook.assets import Recipe, render
 from cookbook.llm import LlmError, MockClient
-from cookbook.workflows import WORKFLOWS
+from cookbook.workflows import WORKFLOWS, recipe_path
 
 
 def assert_subset(expected: Any, actual: Any, path: str = "$") -> None:
@@ -28,7 +28,7 @@ def assert_subset(expected: Any, actual: Any, path: str = "$") -> None:
 CASES = [
     pytest.param(recipe_id, case, id=f"{recipe_id}/{case['id']}")
     for recipe_id in WORKFLOWS
-    for case in Recipe(f"workflows/{recipe_id}").cases()
+    for case in Recipe(recipe_path(recipe_id)).cases()
 ]
 
 

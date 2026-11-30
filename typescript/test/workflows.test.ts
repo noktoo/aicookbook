@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Recipe, render } from "../src/assets.js";
 import { LlmError, MockClient } from "../src/llm.js";
-import { WORKFLOWS, runWorkflow } from "../src/workflows/index.js";
+import { WORKFLOWS, recipePath, runWorkflow } from "../src/workflows/index.js";
 
 function assertSubset(expected: unknown, actual: unknown, path = "$"): void {
   if (expected !== null && typeof expected === "object" && !Array.isArray(expected)) {
@@ -21,7 +21,7 @@ function assertSubset(expected: unknown, actual: unknown, path = "$"): void {
 
 for (const id of Object.keys(WORKFLOWS)) {
   describe(id, () => {
-    for (const fixture of new Recipe(`workflows/${id}`).cases()) {
+    for (const fixture of new Recipe(recipePath(id)).cases()) {
       it(fixture.id, async () => {
         const result = await runWorkflow(id, new MockClient(fixture.mock), fixture.input);
         assertSubset(fixture.expect, result);

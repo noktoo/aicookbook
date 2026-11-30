@@ -50,6 +50,14 @@ Workers run one after another on purpose: each section sees the ones before it. 
 - Sections are a list rather than a dict, so two sections of the same type don't overwrite each other.
 - No state carries over between runs: each run starts with an empty section list. In the original, the orchestrator object kept sections from earlier runs.
 
+## Production notes
+
+- **Bound the plan.** Cap the number of sections and total target length in code. An orchestrator can plan more work than you want to pay for (OWASP "unbounded consumption").
+- **Budget tokens per worker** (`max_tokens`) according to each section's target length, and treat `max_tokens` stop reasons as errors.
+- **Parallelize independent workers.** Here the workers run in sequence because each one sees the previous sections. If yours are independent, use recipe 03's approach.
+- **Context grows with every worker.** Pass summaries or key points instead of full previous sections when posts get long, and use prompt caching for the stable prefix.
+- **Review is not verification.** The reviewer improves style and flow, not facts. Add fact checks or human review for published content.
+
 ## See also (official implementations)
 
 - Python, Anthropic: [orchestrator_workers.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/orchestrator_workers.ipynb)
