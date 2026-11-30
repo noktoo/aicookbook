@@ -26,11 +26,13 @@ public static class Registry
             ["bb-05-control"] = Wrap<Blocks.ControlInput, Blocks.ControlResult>(Blocks.Control.RunAsync),
             ["bb-06-recovery"] = Wrap<Blocks.RecoveryInput, Blocks.RecoveryResult>(Blocks.Recovery.RunAsync),
             ["bb-07-feedback"] = Wrap<Blocks.FeedbackInput, Blocks.FeedbackResult>(Blocks.Feedback.RunAsync),
+            ["mcp-agent"] = Wrap<Mcp.McpAgentInput, Mcp.McpAgentResult>(Mcp.Agent.RunAsync),
         };
 
-    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, else workflows/*.</summary>
+    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, else workflows/*.</summary>
     public static string RecipePath(string id) =>
         id.StartsWith("eval-", StringComparison.Ordinal) ? $"evals/{id["eval-".Length..]}"
         : id.StartsWith("bb-", StringComparison.Ordinal) ? $"building-blocks/{id["bb-".Length..]}"
+        : id.StartsWith("mcp-", StringComparison.Ordinal) ? $"mcp/{id["mcp-".Length..]}"
         : $"workflows/{id}";
 }

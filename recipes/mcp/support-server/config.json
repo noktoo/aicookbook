@@ -1,0 +1,6 @@
+{
+  "name": "support-server",
+  "version": "1.0.0",
+  "max_faq_results": 2,
+  "min_token_length": 4
+}

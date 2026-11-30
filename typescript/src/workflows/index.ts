@@ -9,6 +9,7 @@ import * as bbMemory from "../blocks/memory.js";
 import * as bbRecovery from "../blocks/recovery.js";
 import * as bbTools from "../blocks/tools.js";
 import * as bbValidation from "../blocks/validation.js";
+import * as mcpAgent from "../mcp/agent.js";
 import * as evaluatorOptimizer from "./evaluatorOptimizer.js";
 import * as orchestratorWorkers from "./orchestratorWorkers.js";
 import * as parallelization from "./parallelization.js";
@@ -31,12 +32,14 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "bb-05-control": bbControl.run,
   "bb-06-recovery": bbRecovery.run,
   "bb-07-feedback": bbFeedback.run,
+  "mcp-agent": mcpAgent.run,
 };
 
-/** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, else workflows/*. */
+/** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, else workflows/*. */
 export function recipePath(id: string): string {
   if (id.startsWith("eval-")) return `evals/${id.slice("eval-".length)}`;
   if (id.startsWith("bb-")) return `building-blocks/${id.slice("bb-".length)}`;
+  if (id.startsWith("mcp-")) return `mcp/${id.slice("mcp-".length)}`;
   return `workflows/${id}`;
 }
 

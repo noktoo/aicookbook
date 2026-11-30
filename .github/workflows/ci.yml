@@ -55,3 +55,27 @@ jobs:
       - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 21, cache: maven }
       - run: mvn -B verify
+
+  mcp-interop:
+    # MCP is a protocol: a client in one language must work with a server in another
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: typescript/package-lock.json }
+      - run: npm ci
+        working-directory: typescript
+      - run: uv sync
+        working-directory: python
+      - name: Python agent with TypeScript server
+        working-directory: python
+        env:
+          MCP_SERVER_COMMAND: npx --prefix ../typescript tsx ../typescript/src/mcp/supportServer.ts
+        run: uv run pytest -q -k "mcp-agent"
+      - name: TypeScript agent with Python server
+        working-directory: typescript
+        env:
+          MCP_SERVER_COMMAND: uv run --project ../python python -m cookbook.mcp.support_server
+        run: npx vitest run test/workflows.test.ts -t "mcp-agent"
+
