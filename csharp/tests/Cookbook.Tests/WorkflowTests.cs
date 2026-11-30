@@ -48,6 +48,18 @@ public class WorkflowTests
     }
 
     [Fact]
+    public async Task ToolsLoopReturnsToolResultsToTheModel()
+    {
+        var fixture = new Recipe("building-blocks/03-tools").Cases()[0];
+        var llm = new MockLlmClient(fixture.Mock);
+        await Registry.Workflows["bb-03-tools"](llm, fixture.Input, CancellationToken.None);
+        var second = llm.ChatCalls[1];
+        Assert.Equal(new[] { "user", "assistant", "tool" }, second.Select(m => m.Role));
+        Assert.Equal("call_1", second[2].ToolCallId);
+        Assert.Contains("shipped", second[2].Content);
+    }
+
+    [Fact]
     public void RenderFailsOnMissingVariable() =>
         Assert.Throws<KeyNotFoundException>(() => Recipe.Render("Hello {{name}}", new Dictionary<string, object>()));
 

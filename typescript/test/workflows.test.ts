@@ -57,6 +57,24 @@ describe("details", () => {
     expect(generators[1]!.user).toContain((fixture.mock.evaluation as { feedback: string }[])[0]!.feedback);
   });
 
+  it("memory sends the full history", async () => {
+    const fixture = new Recipe("building-blocks/02-memory").cases()[0]!;
+    const llm = new MockClient(fixture.mock);
+    await runWorkflow("bb-02-memory", llm, fixture.input);
+    const input = fixture.input as { history: unknown[]; message: string };
+    expect(llm.calls[0]!.messages).toEqual([...input.history, { role: "user", content: input.message }]);
+  });
+
+  it("tools loop returns tool results to the model", async () => {
+    const fixture = new Recipe("building-blocks/03-tools").cases()[0]!;
+    const llm = new MockClient(fixture.mock);
+    await runWorkflow("bb-03-tools", llm, fixture.input);
+    const second = llm.calls[1]!.messages!;
+    expect(second.map((m) => m.role)).toEqual(["user", "assistant", "tool"]);
+    expect(second[2]).toMatchObject({ tool_call_id: "call_1" });
+    expect(JSON.parse((second[2] as { content: string }).content)).toMatchObject({ status: "shipped" });
+  });
+
   it("fails on missing template variables", () => {
     expect(() => render("Hello {{name}}", {})).toThrow();
   });

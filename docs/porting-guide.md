@@ -22,28 +22,43 @@ Schemas use only features that **both** providers' strict modes support: `type` 
 
 ```text
 interface LlmClient {
-  completeJson(system: string, user: string, schemaName: string, schema: JsonObject) -> JsonObject
+  completeJson(system, user, schemaName, schema) -> JsonObject          // one call, native structured output
+  chat(system, messages, tools?)                -> Turn                // multi-turn, optional tool use
 }
 ```
 
-| Provider | Implementation |
-|----------|----------------|
-| `anthropic` | Messages API with native structured outputs: `output_config.format = { type: "json_schema", schema }`. Parse the first text block as JSON. |
-| `openai` | Responses API: `instructions = system`, `input = user`, `text.format = { type: "json_schema", name: schemaName, schema, strict: true }`. Parse `output_text`. |
-| `mock` (tests only, built directly from a fixture) | Returns `mock[schemaName]`. If the value is an array, return its items one after another. Fail loudly on unknown schema names or when the items run out. |
+`chat` uses a **provider-neutral message format** ([ADR 0008](adr/0008-provider-neutral-chat-and-tools.md)):
+
+```text
+Message = { role: "user" | "assistant", content }
+        | { role: "assistant", content | null, tool_calls: [{ id, name, arguments (object) }] }
+        | { role: "tool", tool_call_id, content (string, usually JSON) }
+Turn    = { text | null, tool_calls: [{ id, name, arguments }] }
+Tool    = { name, description, input_schema }      // shared as tools.json in the recipe folder
+```
+
+| Provider | `completeJson` | `chat` |
+|----------|----------------|--------|
+| `anthropic` | Messages API, `output_config.format = { type: "json_schema", schema }`, first text block parsed as JSON | Messages API with `tools[{ name, description, input_schema }]`. Assistant tool calls become `tool_use` blocks. **Consecutive** tool messages are merged into **one** user message of `tool_result` blocks. `tool_use` blocks in the response become `tool_calls` |
+| `openai` | Responses API, `instructions = system`, `input = user`, `text.format = { type: "json_schema", name, schema, strict: true }`, parse `output_text` | Responses API with `tools[{ type: "function", name, description, parameters, strict: true }]`. Tool calls become `function_call` items (`call_id`, arguments as a JSON string), tool messages become `function_call_output` items. `function_call` output items become `tool_calls` |
+| `mock` (tests only, built from a fixture) | Returns `mock[schemaName]` | Returns `mock["chat"]` |
+
+Mock rules: an array is replayed item by item. It fails loudly on unknown keys or when the items run out. An item `{ "$error": "<code>" }` raises `LlmError(code)`. `overloaded`, `rate_limited` and `timeout` are **retryable**, every other code is permanent.
+
+`LlmError` carries `code` and `retryable`. Adapters raise it for `stop_reason` `max_tokens` / `refusal` and for empty outputs. SDK exceptions for network and HTTP errors pass through, because the SDKs already retry those.
 
 The factory reads `LLM_PROVIDER` (`anthropic` \| `openai`), `LLM_MODEL` (optional) and the provider SDK's usual key variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`).
 
 Default models: `claude-sonnet-5-5` and `gpt-5.4-mini`. Override them with `LLM_MODEL`.
 
-Why not a framework (LangChain, Semantic Kernel, Spring AI …)? The cookbook shows the patterns with **official SDKs and plain code**. Frameworks are a valid choice in production, but they hide what these recipes are meant to show.
+Why not a framework (LangChain, Semantic Kernel, Spring AI …)? The cookbook shows the patterns with **official SDKs and plain code**. Frameworks are a valid choice in production, but they hide what these recipes are meant to show ([ADR 0002](adr/0002-official-sdks-over-frameworks.md)).
 
 ## 3. Workflows are plain functions
 
 - Signature: `run(llm, input) -> result`, with `input` and `result` exactly as described in the recipe's README.
 - JSON field names stay `snake_case` in every language, so results can be compared across languages and the HTTP contract stays the same. Use attributes or naming strategies (`[JsonPropertyName]`, Jackson `SNAKE_CASE`) instead of renaming.
 - No global client and no state carried between runs.
-- Each language has one registry that maps a recipe **id** to its `run` function. Ids are the folder names: `01-prompt-chaining` for `recipes/workflows/01-prompt-chaining`, and `eval-<name>` for `recipes/evals/<name>` (helper `recipePath(id)`). CLI, server and tests all go through this registry.
+- Each language has one registry that maps a recipe **id** to its `run` function. Ids are the folder names: `01-prompt-chaining` for `recipes/workflows/01-prompt-chaining`, `eval-<name>` for `recipes/evals/<name>` and `bb-<folder>` for `recipes/building-blocks/<folder>` (helper `recipePath(id)`). CLI, server and tests all go through this registry.
 - Log every step (start, schema name, decision) through the language's standard logger.
 
 ## 4. Tests

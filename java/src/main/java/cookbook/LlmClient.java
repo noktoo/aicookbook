@@ -1,11 +1,21 @@
 package cookbook;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.List;
 
-/** Minimal provider abstraction: one method that returns schema-conform JSON. */
+/**
+ * Minimal provider abstraction (see docs/porting-guide.md):
+ * completeJson = one call with native structured output, chat = multi-turn conversation with optional tools.
+ */
 public interface LlmClient {
 
     JsonNode completeJson(String system, String user, String schemaName, JsonNode schema);
+
+    Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools);
+
+    default Chat.Turn chat(String system, List<Chat.Message> messages) {
+        return chat(system, messages, List.of());
+    }
 
     /** Typed helper: one structured call, mapped with snake_case naming. */
     default <T> T ask(Recipe recipe, String system, String user, String schemaName, Class<T> type) {

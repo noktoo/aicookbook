@@ -51,6 +51,17 @@ class WorkflowsTest {
     }
 
     @Test
+    void toolsLoopReturnsToolResultsToTheModel() {
+        Recipe.FixtureCase fixture = new Recipe("building-blocks/03-tools").cases().get(0);
+        MockLlmClient llm = new MockLlmClient(fixture.mock());
+        Registry.WORKFLOWS.get("bb-03-tools").run(llm, fixture.input());
+        List<Chat.Message> second = llm.chatCalls().get(1);
+        assertEquals(List.of("user", "assistant", "tool"), second.stream().map(Chat.Message::role).toList());
+        assertEquals("call_1", second.get(2).toolCallId());
+        assertTrue(second.get(2).content().contains("shipped"));
+    }
+
+    @Test
     void renderFailsOnMissingVariable() {
         assertThrows(IllegalArgumentException.class, () -> Recipe.render("Hello {{name}}", Map.of()));
     }

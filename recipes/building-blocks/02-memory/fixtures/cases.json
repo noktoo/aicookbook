@@ -1,0 +1,73 @@
+[
+  {
+    "id": "answers-with-history",
+    "input": {
+      "history": [
+        {
+          "role": "user",
+          "content": "Tell me a joke about programming"
+        },
+        {
+          "role": "assistant",
+          "content": "Why do programmers prefer dark mode? Because light attracts bugs."
+        }
+      ],
+      "message": "What was my previous question?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "You asked me to tell you a joke about programming.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "answer": "You asked me to tell you a joke about programming.",
+      "history": [
+        {
+          "role": "user",
+          "content": "Tell me a joke about programming"
+        },
+        {
+          "role": "assistant",
+          "content": "Why do programmers prefer dark mode? Because light attracts bugs."
+        },
+        {
+          "role": "user",
+          "content": "What was my previous question?"
+        },
+        {
+          "role": "assistant",
+          "content": "You asked me to tell you a joke about programming."
+        }
+      ]
+    }
+  },
+  {
+    "id": "starts-without-history",
+    "input": {
+      "message": "Hi, I am Alex."
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Hi Alex, how can I help?",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "history": [
+        {
+          "role": "user",
+          "content": "Hi, I am Alex."
+        },
+        {
+          "role": "assistant",
+          "content": "Hi Alex, how can I help?"
+        }
+      ]
+    }
+  }
+]

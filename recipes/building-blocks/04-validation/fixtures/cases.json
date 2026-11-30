@@ -1,0 +1,83 @@
+[
+  {
+    "id": "valid-on-first-attempt",
+    "input": {
+      "input": "I need to finish the project presentation by Friday, it's high priority"
+    },
+    "mock": {
+      "task_result": [
+        {
+          "task": "Finish the project presentation",
+          "completed": false,
+          "priority": 5
+        }
+      ]
+    },
+    "expect": {
+      "status": "valid",
+      "attempts": 1,
+      "errors": [],
+      "result": {
+        "task": "Finish the project presentation",
+        "completed": false,
+        "priority": 5
+      }
+    }
+  },
+  {
+    "id": "repairs-an-out-of-range-value",
+    "input": {
+      "input": "I need to finish the project presentation by Friday, it's high priority"
+    },
+    "mock": {
+      "task_result": [
+        {
+          "task": "Finish the project presentation",
+          "completed": false,
+          "priority": 8
+        },
+        {
+          "task": "Finish the project presentation",
+          "completed": false,
+          "priority": 5
+        }
+      ]
+    },
+    "expect": {
+      "status": "valid",
+      "attempts": 2,
+      "errors": [],
+      "result": {
+        "priority": 5
+      }
+    }
+  },
+  {
+    "id": "gives-up-after-max-attempts",
+    "input": {
+      "input": "I need to finish the project presentation by Friday, it's high priority"
+    },
+    "mock": {
+      "task_result": [
+        {
+          "task": "",
+          "completed": false,
+          "priority": 0
+        },
+        {
+          "task": "",
+          "completed": false,
+          "priority": 9
+        }
+      ]
+    },
+    "expect": {
+      "status": "invalid",
+      "attempts": 2,
+      "errors": [
+        "task must not be empty",
+        "priority must be between 1 and 5 (got 9)"
+      ]
+    }
+  }
+]

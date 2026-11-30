@@ -11,5 +11,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0005](0005-backend-proxy-for-ui-clients.md) | UI clients go through a backend. No API keys in the browser | Accepted |
 | [0006](0006-link-official-cookbooks.md) | Link official cookbooks instead of copying them | Accepted |
 | [0007](0007-evals-as-recipes.md) | Quality is measured with golden-set evals that are themselves recipes | Accepted |
+| [0008](0008-provider-neutral-chat-and-tools.md) | A provider-neutral message and tool format for multi-turn chat | Accepted |
 
 Template: [template.md](template.md)

@@ -25,10 +25,82 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
         }, cancellationToken);
 
         string? stopReason = response.StopReason; // raw API value, e.g. "end_turn"
-        if (stopReason is "max_tokens" or "refusal") throw new LlmException($"{schemaName}: stop_reason={stopReason}");
+        if (stopReason is "max_tokens" or "refusal") throw new LlmException($"{schemaName}: stop_reason={stopReason}", stopReason);
 
         var text = response.Content.Select(block => block.Value).OfType<TextBlock>().FirstOrDefault()
                    ?? throw new LlmException($"{schemaName}: no text block in response");
         return JsonDocument.Parse(text.Text).RootElement.Clone();
+    }
+
+    public async Task<Turn> ChatAsync(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"anthropic {model} -> chat ({messages.Count} messages)");
+        var response = await _client.Messages.Create(new MessageCreateParams
+        {
+            Model = model,
+            MaxTokens = maxTokens,
+            System = system,
+            Messages = ToAnthropic(messages),
+            Tools = tools?.Select(t => (ToolUnion)Tool.FromRawUnchecked(new Dictionary<string, JsonElement>
+            {
+                ["name"] = JsonSerializer.SerializeToElement(t.Name),
+                ["description"] = JsonSerializer.SerializeToElement(t.Description),
+                ["input_schema"] = t.InputSchema,
+            })).ToList(),
+        }, cancellationToken);
+
+        string? stopReason = response.StopReason;
+        if (stopReason is "max_tokens" or "refusal") throw new LlmException($"chat: stop_reason={stopReason}", stopReason);
+
+        var texts = new List<string>();
+        var calls = new List<ToolCall>();
+        foreach (var block in response.Content)
+        {
+            if (block.TryPickText(out var text)) texts.Add(text.Text);
+            else if (block.TryPickToolUse(out var toolUse))
+                calls.Add(new ToolCall(toolUse.ID, toolUse.Name, JsonSerializer.SerializeToElement(toolUse.Input)));
+        }
+        return new Turn(texts.Count > 0 ? string.Concat(texts) : null, calls);
+    }
+
+    /// <summary>Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn.</summary>
+    private static List<MessageParam> ToAnthropic(IReadOnlyList<ChatMessage> messages)
+    {
+        var result = new List<MessageParam>();
+        var toolResults = new List<ContentBlockParam>();
+
+        void FlushToolResults()
+        {
+            if (toolResults.Count == 0) return;
+            result.Add(new UserMessageParam(toolResults.ToList()));
+            toolResults.Clear();
+        }
+
+        foreach (var message in messages)
+        {
+            if (message.Role == "tool")
+            {
+                toolResults.Add(new ToolResultBlockParam(message.ToolCallId!) { Content = message.Content ?? "" });
+                continue;
+            }
+            FlushToolResults();
+            if (message.ToolCalls is { Count: > 0 } calls)
+            {
+                var blocks = new List<ContentBlockParam>();
+                if (!string.IsNullOrEmpty(message.Content)) blocks.Add(new TextBlockParam(message.Content));
+                blocks.AddRange(calls.Select(c => (ContentBlockParam)new ToolUseBlockParam
+                {
+                    ID = c.Id,
+                    Name = c.Name,
+                    Input = c.Arguments.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
+                }));
+                result.Add(new AssistantMessageParam(blocks));
+            }
+            else if (message.Role == "assistant") result.Add(new AssistantMessageParam(message.Content ?? ""));
+            else result.Add(new UserMessageParam(message.Content ?? ""));
+        }
+        FlushToolResults();
+        return result;
     }
 }

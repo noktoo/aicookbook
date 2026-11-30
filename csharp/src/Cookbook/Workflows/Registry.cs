@@ -19,9 +19,18 @@ public static class Registry
             ["04-orchestrator-workers"] = Wrap<OrchestratorInput, OrchestratorResult>(OrchestratorWorkers.RunAsync),
             ["05-evaluator-optimizer"] = Wrap<EvaluatorOptimizerInput, EvaluatorOptimizerResult>(EvaluatorOptimizer.RunAsync),
             ["eval-routing-accuracy"] = Wrap<Evals.EvalInput, Evals.EvalResult>(Evals.RoutingAccuracy.RunAsync),
+            ["bb-01-intelligence"] = Wrap<Blocks.IntelligenceInput, Blocks.IntelligenceResult>(Blocks.Intelligence.RunAsync),
+            ["bb-02-memory"] = Wrap<Blocks.MemoryInput, Blocks.MemoryResult>(Blocks.Memory.RunAsync),
+            ["bb-03-tools"] = Wrap<Blocks.ToolsInput, Blocks.ToolsResult>(Blocks.Tools.RunAsync),
+            ["bb-04-validation"] = Wrap<Blocks.ValidationInput, Blocks.ValidationResult>(Blocks.Validation.RunAsync),
+            ["bb-05-control"] = Wrap<Blocks.ControlInput, Blocks.ControlResult>(Blocks.Control.RunAsync),
+            ["bb-06-recovery"] = Wrap<Blocks.RecoveryInput, Blocks.RecoveryResult>(Blocks.Recovery.RunAsync),
+            ["bb-07-feedback"] = Wrap<Blocks.FeedbackInput, Blocks.FeedbackResult>(Blocks.Feedback.RunAsync),
         };
 
-    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, everything else -> workflows/*.</summary>
+    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, else workflows/*.</summary>
     public static string RecipePath(string id) =>
-        id.StartsWith("eval-", StringComparison.Ordinal) ? $"evals/{id["eval-".Length..]}" : $"workflows/{id}";
+        id.StartsWith("eval-", StringComparison.Ordinal) ? $"evals/{id["eval-".Length..]}"
+        : id.StartsWith("bb-", StringComparison.Ordinal) ? $"building-blocks/{id["bb-".Length..]}"
+        : $"workflows/{id}";
 }

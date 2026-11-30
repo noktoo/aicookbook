@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -63,6 +64,24 @@ def test_generator_sees_previous_feedback() -> None:
     generator_prompts = [user for name, _, user in llm.calls if name == "draft"]
     assert "None yet." in generator_prompts[0]
     assert case["mock"]["evaluation"][0]["feedback"] in generator_prompts[1]
+
+
+def test_memory_sends_the_full_history() -> None:
+    case = Recipe("building-blocks/02-memory").cases()[0]
+    llm = MockClient(case["mock"])
+    WORKFLOWS["bb-02-memory"](llm, case["input"])
+    (_, _, messages), = llm.calls
+    assert messages == case["input"]["history"] + [{"role": "user", "content": case["input"]["message"]}]
+
+
+def test_tools_loop_returns_tool_results_to_the_model() -> None:
+    case = Recipe("building-blocks/03-tools").cases()[0]
+    llm = MockClient(case["mock"])
+    WORKFLOWS["bb-03-tools"](llm, case["input"])
+    _, (_, _, second_call) = llm.calls
+    assert [m["role"] for m in second_call] == ["user", "assistant", "tool"]
+    assert second_call[2]["tool_call_id"] == "call_1"
+    assert json.loads(second_call[2]["content"])["status"] == "shipped"
 
 
 def test_render_fails_on_missing_variable() -> None:

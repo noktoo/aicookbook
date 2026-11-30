@@ -3,13 +3,23 @@ package cookbook;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.models.messages.ContentBlock;
+import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.JsonOutputFormat;
 import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
+import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.OutputConfig;
 import com.anthropic.models.messages.StopReason;
+import com.anthropic.models.messages.Tool;
+import com.anthropic.models.messages.ToolResultBlockParam;
+import com.anthropic.models.messages.ToolUseBlockParam;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.logging.Logger;
 
 /** Claude via the Messages API with native structured outputs (outputConfig.format). */
@@ -52,7 +62,7 @@ public final class AnthropicLlmClient implements LlmClient {
         message.stopReason()
                 .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
                 .ifPresent(reason -> {
-                    throw new LlmException(schemaName + ": stop_reason=" + reason);
+                    throw new LlmException(schemaName + ": stop_reason=" + reason, reason.asString(), false);
                 });
 
         String text = message.content().stream()
@@ -65,5 +75,81 @@ public final class AnthropicLlmClient implements LlmClient {
         } catch (JsonProcessingException e) {
             throw new LlmException(schemaName + ": invalid JSON: " + e.getOriginalMessage());
         }
+    }
+
+    @Override
+    public Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
+        LOG.info(() -> "anthropic " + model + " -> chat (" + messages.size() + " messages)");
+        MessageCreateParams.Builder params = MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+        toAnthropic(messages).forEach(params::addMessage);
+        for (Chat.ToolDefinition tool : tools == null ? List.<Chat.ToolDefinition>of() : tools) {
+            Tool.InputSchema.Builder schema = Tool.InputSchema.builder();
+            tool.inputSchema().properties().forEach(field -> {
+                if (!field.getKey().equals("type")) schema.putAdditionalProperty(field.getKey(), toJsonValue(field.getValue()));
+            });
+            params.addTool(Tool.builder().name(tool.name()).description(tool.description()).inputSchema(schema.build()).build());
+        }
+
+        Message message = client.messages().create(params.build());
+        message.stopReason()
+                .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
+                .ifPresent(reason -> {
+                    throw new LlmException("chat: stop_reason=" + reason, reason.asString(), false);
+                });
+
+        StringBuilder text = new StringBuilder();
+        List<Chat.ToolCall> calls = new ArrayList<>();
+        for (ContentBlock block : message.content()) {
+            block.text().ifPresent(t -> text.append(t.text()));
+            block.toolUse().ifPresent(use ->
+                    calls.add(new Chat.ToolCall(use.id(), use.name(), Recipe.JSON.valueToTree(use._input()))));
+        }
+        return new Chat.Turn(text.isEmpty() ? null : text.toString(), calls);
+    }
+
+    /** Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn. */
+    private static List<MessageParam> toAnthropic(List<Chat.Message> messages) {
+        List<MessageParam> result = new ArrayList<>();
+        List<ContentBlockParam> toolResults = new ArrayList<>();
+        for (Chat.Message message : messages) {
+            if (message.role().equals("tool")) {
+                toolResults.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
+                        .toolUseId(message.toolCallId())
+                        .content(message.content() == null ? "" : message.content())
+                        .build()));
+                continue;
+            }
+            if (!toolResults.isEmpty()) {
+                result.add(MessageParam.ofUserOfContentBlockParams(List.copyOf(toolResults)));
+                toolResults.clear();
+            }
+            if (message.hasToolCalls()) {
+                List<ContentBlockParam> blocks = new ArrayList<>();
+                if (message.content() != null && !message.content().isEmpty()) blocks.add(ContentBlockParam.ofText(message.content()));
+                for (Chat.ToolCall call : message.toolCalls()) {
+                    ToolUseBlockParam.Input.Builder input = ToolUseBlockParam.Input.builder();
+                    toJsonValueMap(call.arguments()).forEach(input::putAdditionalProperty);
+                    blocks.add(ContentBlockParam.ofToolUse(ToolUseBlockParam.builder()
+                            .id(call.id()).name(call.name()).input(input.build()).build()));
+                }
+                result.add(MessageParam.ofAssistantOfContentBlockParams(blocks));
+            } else if (message.role().equals("assistant")) {
+                result.add(MessageParam.ofAssistant(message.content() == null ? "" : message.content()));
+            } else {
+                result.add(MessageParam.ofUser(message.content() == null ? "" : message.content()));
+            }
+        }
+        if (!toolResults.isEmpty()) result.add(MessageParam.ofUserOfContentBlockParams(List.copyOf(toolResults)));
+        return result;
+    }
+
+    private static JsonValue toJsonValue(JsonNode node) {
+        return JsonValue.from(Recipe.JSON.convertValue(node, Object.class));
+    }
+
+    private static Map<String, JsonValue> toJsonValueMap(JsonNode node) {
+        Map<String, JsonValue> map = new LinkedHashMap<>();
+        node.properties().forEach(field -> map.put(field.getKey(), toJsonValue(field.getValue())));
+        return map;
     }
 }

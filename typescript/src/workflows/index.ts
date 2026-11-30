@@ -2,6 +2,13 @@
 import type { Json } from "../assets.js";
 import type { LlmClient } from "../llm.js";
 import * as routingAccuracy from "../evals/routingAccuracy.js";
+import * as bbControl from "../blocks/control.js";
+import * as bbFeedback from "../blocks/feedback.js";
+import * as bbIntelligence from "../blocks/intelligence.js";
+import * as bbMemory from "../blocks/memory.js";
+import * as bbRecovery from "../blocks/recovery.js";
+import * as bbTools from "../blocks/tools.js";
+import * as bbValidation from "../blocks/validation.js";
 import * as evaluatorOptimizer from "./evaluatorOptimizer.js";
 import * as orchestratorWorkers from "./orchestratorWorkers.js";
 import * as parallelization from "./parallelization.js";
@@ -17,11 +24,20 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "04-orchestrator-workers": orchestratorWorkers.run,
   "05-evaluator-optimizer": evaluatorOptimizer.run,
   "eval-routing-accuracy": routingAccuracy.run,
+  "bb-01-intelligence": bbIntelligence.run,
+  "bb-02-memory": bbMemory.run,
+  "bb-03-tools": bbTools.run,
+  "bb-04-validation": bbValidation.run,
+  "bb-05-control": bbControl.run,
+  "bb-06-recovery": bbRecovery.run,
+  "bb-07-feedback": bbFeedback.run,
 };
 
-/** Maps a registry id to its asset folder: eval-* -> evals/*, everything else -> workflows/*. */
+/** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, else workflows/*. */
 export function recipePath(id: string): string {
-  return id.startsWith("eval-") ? `evals/${id.slice("eval-".length)}` : `workflows/${id}`;
+  if (id.startsWith("eval-")) return `evals/${id.slice("eval-".length)}`;
+  if (id.startsWith("bb-")) return `building-blocks/${id.slice("bb-".length)}`;
+  return `workflows/${id}`;
 }
 
 /** Untyped entry point for CLI, server and tests (input comes from JSON). */
