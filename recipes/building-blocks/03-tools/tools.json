@@ -1,0 +1,19 @@
+[
+  {
+    "name": "get_order_status",
+    "description": "Look up the current status of an order by its ID (format like A-1001).",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "order_id": {
+          "type": "string",
+          "description": "The order ID, e.g. A-1001"
+        }
+      },
+      "required": [
+        "order_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+]

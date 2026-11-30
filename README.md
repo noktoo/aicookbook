@@ -8,6 +8,7 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 
 ```text
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
+recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus tools.json / data/ where needed)
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -29,15 +30,25 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ |
 | [05 · Evaluator–optimizer](recipes/workflows/05-evaluator-optimizer) | generate, check (code first, then LLM), revise | ✅ | ✅ | ✅ | ✅ |
 
+| Building block | Shows | Python | TS | C# | Java |
+|----------------|-------|:------:|:--:|:--:|:----:|
+| [01 · Intelligence](recipes/building-blocks/01-intelligence) | one plain LLM call | ✅ | ✅ | ✅ | ✅ |
+| [02 · Memory](recipes/building-blocks/02-memory) | stateless model, app-managed history | ✅ | ✅ | ✅ | ✅ |
+| [03 · Tools](recipes/building-blocks/03-tools) | tool calls executed by code in a bounded loop | ✅ | ✅ | ✅ | ✅ |
+| [04 · Validation](recipes/building-blocks/04-validation) | schema plus semantic checks, repair attempt | ✅ | ✅ | ✅ | ✅ |
+| [05 · Control](recipes/building-blocks/05-control) | LLM classifies, code decides | ✅ | ✅ | ✅ | ✅ |
+| [06 · Recovery](recipes/building-blocks/06-recovery) | retry with backoff, degrade, fall back | ✅ | ✅ | ✅ | ✅ |
+| [07 · Feedback](recipes/building-blocks/07-feedback) | asynchronous human approval | ✅ | ✅ | ✅ | ✅ |
+
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
 
-Planned next, from the original repo: `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
+Planned next, from the original repo: `mcp/crash-course`, `knowledge/agentic-rag`.
 
 ## Providers
 
-Each language has one small `LlmClient` abstraction with three implementations:
+Each language has one small `LlmClient` abstraction (`completeJson` for structured output, `chat` for conversations and tool use) with three implementations:
 
 - **Anthropic**: Messages API with native structured outputs (`output_config.format`)
 - **OpenAI**: Responses API with a strict JSON schema
@@ -80,7 +91,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 

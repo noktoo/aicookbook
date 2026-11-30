@@ -78,3 +78,60 @@ def test_openai_uses_responses_api_with_strict_schema() -> None:
     assert body["instructions"] == "sys"
     assert body["input"] == "hello"
     assert body["text"] == {"format": {"type": "json_schema", "name": "probe", "schema": SCHEMA, "strict": True}}
+
+
+TOOLS = [{"name": "get_order_status", "description": "Look up an order", "input_schema": {
+    "type": "object", "properties": {"order_id": {"type": "string"}}, "required": ["order_id"],
+    "additionalProperties": False}}]
+
+CONVERSATION = [
+    {"role": "user", "content": "Where is A-1001?"},
+    {"role": "assistant", "content": None,
+     "tool_calls": [{"id": "call_1", "name": "get_order_status", "arguments": {"order_id": "A-1001"}}]},
+    {"role": "tool", "tool_call_id": "call_1", "content": '{"status": "shipped"}'},
+]
+
+
+def test_anthropic_chat_maps_tools_and_tool_results() -> None:
+    with fake_api({
+        "id": "msg_2", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
+        "content": [{"type": "text", "text": "Checking."},
+                    {"type": "tool_use", "id": "toolu_9", "name": "get_order_status", "input": {"order_id": "A-1002"}}],
+        "stop_reason": "tool_use", "stop_sequence": None, "usage": {"input_tokens": 1, "output_tokens": 1},
+    }) as (url, seen):
+        llm = AnthropicClient(client=Anthropic(api_key="test", base_url=url, max_retries=0))
+        turn = llm.chat("sys", CONVERSATION, TOOLS)
+
+    assert turn == {"text": "Checking.", "tool_calls": [
+        {"id": "toolu_9", "name": "get_order_status", "arguments": {"order_id": "A-1002"}}]}
+    _, body = seen[0]
+    assert body["tools"] == TOOLS
+    assert body["messages"] == [
+        {"role": "user", "content": "Where is A-1001?"},
+        {"role": "assistant", "content": [
+            {"type": "tool_use", "id": "call_1", "name": "get_order_status", "input": {"order_id": "A-1001"}}]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "call_1", "content": '{"status": "shipped"}'}]},
+    ]
+
+
+def test_openai_chat_maps_function_calls_and_outputs() -> None:
+    with fake_api({
+        "id": "resp_2", "object": "response", "created_at": 0, "model": "gpt-5.4-mini", "status": "completed",
+        "output": [{"type": "function_call", "id": "fc_1", "call_id": "call_9", "name": "get_order_status",
+                    "arguments": '{"order_id": "A-1002"}', "status": "completed"}],
+        "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
+    }) as (url, seen):
+        llm = OpenAIClient(client=OpenAI(api_key="test", base_url=f"{url}/v1", max_retries=0))
+        turn = llm.chat("sys", CONVERSATION, TOOLS)
+
+    assert turn == {"text": None, "tool_calls": [
+        {"id": "call_9", "name": "get_order_status", "arguments": {"order_id": "A-1002"}}]}
+    _, body = seen[0]
+    assert body["instructions"] == "sys"
+    assert body["tools"] == [{"type": "function", "name": "get_order_status", "description": "Look up an order",
+                              "parameters": TOOLS[0]["input_schema"], "strict": True}]
+    assert body["input"] == [
+        {"role": "user", "content": "Where is A-1001?"},
+        {"type": "function_call", "call_id": "call_1", "name": "get_order_status", "arguments": '{"order_id": "A-1001"}'},
+        {"type": "function_call_output", "call_id": "call_1", "output": '{"status": "shipped"}'},
+    ]

@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
-import { AnthropicClient, OpenAIClient } from "../src/llm.js";
+import { AnthropicClient, OpenAIClient, type Message, type ToolDefinition } from "../src/llm.js";
 
 const SCHEMA = {
   type: "object",
@@ -63,6 +63,63 @@ describe("provider adapters", () => {
         instructions: "sys",
         input: "hello",
         text: { format: { type: "json_schema", name: "probe", schema: SCHEMA, strict: true } },
+      });
+    } finally {
+      api.close();
+    }
+  });
+
+  const tools: ToolDefinition[] = [{ name: "get_order_status", description: "Look up an order", input_schema: {
+    type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"], additionalProperties: false } }];
+  const conversation: Message[] = [
+    { role: "user", content: "Where is A-1001?" },
+    { role: "assistant", content: null, tool_calls: [{ id: "call_1", name: "get_order_status", arguments: { order_id: "A-1001" } }] },
+    { role: "tool", tool_call_id: "call_1", content: '{"status":"shipped"}' },
+  ];
+
+  it("anthropic chat maps tools and tool results", async () => {
+    const api = await fakeApi({
+      id: "msg_2", type: "message", role: "assistant", model: "claude-sonnet-5-5",
+      content: [{ type: "text", text: "Checking." }, { type: "tool_use", id: "toolu_9", name: "get_order_status", input: { order_id: "A-1002" } }],
+      stop_reason: "tool_use", stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    });
+    try {
+      const llm = new AnthropicClient(undefined, new Anthropic({ apiKey: "test", baseURL: api.url, maxRetries: 0 }));
+      expect(await llm.chat("sys", conversation, tools)).toEqual({
+        text: "Checking.", tool_calls: [{ id: "toolu_9", name: "get_order_status", arguments: { order_id: "A-1002" } }],
+      });
+      expect(api.seen[0]!.body).toMatchObject({
+        tools,
+        messages: [
+          { role: "user", content: "Where is A-1001?" },
+          { role: "assistant", content: [{ type: "tool_use", id: "call_1", name: "get_order_status", input: { order_id: "A-1001" } }] },
+          { role: "user", content: [{ type: "tool_result", tool_use_id: "call_1", content: '{"status":"shipped"}' }] },
+        ],
+      });
+    } finally {
+      api.close();
+    }
+  });
+
+  it("openai chat maps function calls and outputs", async () => {
+    const api = await fakeApi({
+      id: "resp_2", object: "response", created_at: 0, model: "gpt-5.4-mini", status: "completed",
+      output: [{ type: "function_call", id: "fc_1", call_id: "call_9", name: "get_order_status", arguments: '{"order_id":"A-1002"}', status: "completed" }],
+      parallel_tool_calls: true, tool_choice: "auto", tools: [],
+    });
+    try {
+      const llm = new OpenAIClient(undefined, new OpenAI({ apiKey: "test", baseURL: `${api.url}/v1`, maxRetries: 0 }));
+      expect(await llm.chat("sys", conversation, tools)).toEqual({
+        text: null, tool_calls: [{ id: "call_9", name: "get_order_status", arguments: { order_id: "A-1002" } }],
+      });
+      expect(api.seen[0]!.body).toMatchObject({
+        instructions: "sys",
+        tools: [{ type: "function", name: "get_order_status", description: "Look up an order", parameters: tools[0]!.input_schema, strict: true }],
+        input: [
+          { role: "user", content: "Where is A-1001?" },
+          { type: "function_call", call_id: "call_1", name: "get_order_status", arguments: '{"order_id":"A-1001"}' },
+          { type: "function_call_output", call_id: "call_1", output: '{"status":"shipped"}' },
+        ],
       });
     } finally {
       api.close();

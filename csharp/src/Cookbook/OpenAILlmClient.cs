@@ -28,4 +28,46 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
         if (string.IsNullOrEmpty(text)) throw new LlmException($"{schemaName}: empty output (status={response.Status})");
         return JsonDocument.Parse(text).RootElement.Clone();
     }
+
+    public async Task<Turn> ChatAsync(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"openai {model} -> chat ({messages.Count} messages)");
+        var options = new CreateResponseOptions(model, ToOpenAI(messages)) { Instructions = system };
+        foreach (var tool in tools ?? Array.Empty<ToolDefinition>())
+        {
+            options.Tools.Add(ResponseTool.CreateFunctionTool(
+                tool.Name, BinaryData.FromString(tool.InputSchema.GetRawText()), strictModeEnabled: true, tool.Description));
+        }
+
+        ResponseResult response = await _client.CreateResponseAsync(options, cancellationToken);
+        var calls = response.OutputItems.OfType<FunctionCallResponseItem>()
+            .Select(item => new ToolCall(item.CallId, item.FunctionName,
+                JsonDocument.Parse(item.FunctionArguments.ToString()).RootElement.Clone()))
+            .ToList();
+        var text = response.GetOutputText();
+        return new Turn(string.IsNullOrEmpty(text) ? null : text, calls);
+    }
+
+    /// <summary>Neutral messages -> Responses API items (function_call / function_call_output).</summary>
+    private static List<ResponseItem> ToOpenAI(IReadOnlyList<ChatMessage> messages)
+    {
+        var items = new List<ResponseItem>();
+        foreach (var message in messages)
+        {
+            if (message.Role == "tool")
+            {
+                items.Add(ResponseItem.CreateFunctionCallOutputItem(message.ToolCallId!, message.Content ?? ""));
+            }
+            else if (message.ToolCalls is { Count: > 0 } calls)
+            {
+                if (!string.IsNullOrEmpty(message.Content)) items.Add(ResponseItem.CreateAssistantMessageItem(message.Content));
+                items.AddRange(calls.Select(c =>
+                    (ResponseItem)ResponseItem.CreateFunctionCallItem(c.Id, c.Name, BinaryData.FromString(c.Arguments.GetRawText()))));
+            }
+            else if (message.Role == "assistant") items.Add(ResponseItem.CreateAssistantMessageItem(message.Content ?? ""));
+            else items.Add(ResponseItem.CreateUserMessageItem(message.Content ?? ""));
+        }
+        return items;
+    }
 }

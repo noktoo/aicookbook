@@ -1,0 +1,5 @@
+{
+  "max_attempts": 2,
+  "min_priority": 1,
+  "max_priority": 5
+}

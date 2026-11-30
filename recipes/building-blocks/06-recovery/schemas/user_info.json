@@ -1,0 +1,27 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Full name"
+    },
+    "email": {
+      "type": "string",
+      "description": "Email address"
+    },
+    "age": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Age in years, or null if not stated"
+    }
+  },
+  "required": [
+    "name",
+    "email",
+    "age"
+  ],
+  "additionalProperties": false,
+  "description": "User information"
+}

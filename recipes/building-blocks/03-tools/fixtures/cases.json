@@ -1,0 +1,177 @@
+[
+  {
+    "id": "looks-up-an-order",
+    "input": {
+      "question": "Where is my order A-1001?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": "Your order A-1001 has shipped with DHL and should arrive on 2026-12-02.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "steps": 2,
+      "answer": "Your order A-1001 has shipped with DHL and should arrive on 2026-12-02.",
+      "tool_calls": [
+        {
+          "name": "get_order_status",
+          "arguments": {
+            "order_id": "A-1001"
+          },
+          "result": {
+            "order_id": "A-1001",
+            "status": "shipped",
+            "carrier": "DHL",
+            "eta": "2026-12-02"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "unknown-order-is-a-tool-result-not-an-exception",
+    "input": {
+      "question": "Status of A-9999?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-9999"
+              }
+            }
+          ]
+        },
+        {
+          "text": "I could not find an order with the ID A-9999.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "tool_calls": [
+        {
+          "result": {
+            "error": "order not found: A-9999"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "answers-without-tools",
+    "input": {
+      "question": "Hello!"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Hello! How can I help with your order?",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "steps": 1,
+      "tool_calls": []
+    }
+  },
+  {
+    "id": "stops-at-max-steps",
+    "input": {
+      "question": "Check all my orders"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "max_steps_reached",
+      "steps": 5,
+      "answer": null
+    }
+  }
+]

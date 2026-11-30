@@ -1,0 +1,19 @@
+[
+  {
+    "id": "answers-a-prompt",
+    "input": {
+      "prompt": "What is artificial intelligence?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Artificial intelligence is software that performs tasks that normally need human intelligence.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "answer": "Artificial intelligence is software that performs tasks that normally need human intelligence."
+    }
+  }
+]

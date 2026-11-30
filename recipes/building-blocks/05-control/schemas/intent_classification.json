@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "intent": {
+      "type": "string",
+      "enum": [
+        "question",
+        "request",
+        "complaint"
+      ],
+      "description": "Type of the user input"
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Confidence between 0 and 1"
+    },
+    "reasoning": {
+      "type": "string",
+      "description": "Short reasoning"
+    }
+  },
+  "required": [
+    "intent",
+    "confidence",
+    "reasoning"
+  ],
+  "additionalProperties": false,
+  "description": "Intent classification"
+}

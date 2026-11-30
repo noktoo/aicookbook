@@ -1,0 +1,131 @@
+[
+  {
+    "id": "approved-first-time",
+    "input": {
+      "request": "Write an email telling a customer that their refund of EUR 49 was processed.",
+      "decisions": [
+        {
+          "approved": true,
+          "comment": ""
+        }
+      ]
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Dear customer, your refund of EUR 49 was processed today. It should arrive within 5 business days.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "approved",
+      "draft": "Dear customer, your refund of EUR 49 was processed today. It should arrive within 5 business days.",
+      "revisions": 0
+    }
+  },
+  {
+    "id": "revised-after-feedback",
+    "input": {
+      "request": "Write an email telling a customer that their refund of EUR 49 was processed.",
+      "decisions": [
+        {
+          "approved": false,
+          "comment": "Mention the amount and when it arrives."
+        },
+        {
+          "approved": true,
+          "comment": ""
+        }
+      ]
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Dear customer, your refund was processed.",
+          "tool_calls": []
+        },
+        {
+          "text": "Dear customer, your refund of EUR 49 was processed today. It should arrive within 5 business days.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "approved",
+      "draft": "Dear customer, your refund of EUR 49 was processed today. It should arrive within 5 business days.",
+      "revisions": 1,
+      "reviews": [
+        {
+          "approved": false,
+          "comment": "Mention the amount and when it arrives."
+        },
+        {
+          "approved": true,
+          "comment": ""
+        }
+      ]
+    }
+  },
+  {
+    "id": "waits-for-a-human",
+    "input": {
+      "request": "Write an email telling a customer that their refund of EUR 49 was processed."
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Dear customer, your refund was processed.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "pending_approval",
+      "draft": "Dear customer, your refund was processed.",
+      "revisions": 0,
+      "reviews": []
+    }
+  },
+  {
+    "id": "rejected-after-max-revisions",
+    "input": {
+      "request": "Write an email telling a customer that their refund of EUR 49 was processed.",
+      "decisions": [
+        {
+          "approved": false,
+          "comment": "a"
+        },
+        {
+          "approved": false,
+          "comment": "b"
+        },
+        {
+          "approved": false,
+          "comment": "c"
+        }
+      ]
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": "Dear customer, your refund was processed.",
+          "tool_calls": []
+        },
+        {
+          "text": "Dear customer, your refund of EUR 49 was processed today. It should arrive within 5 business days.",
+          "tool_calls": []
+        },
+        {
+          "text": "Third version.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "rejected",
+      "draft": "Third version.",
+      "revisions": 2
+    }
+  }
+]

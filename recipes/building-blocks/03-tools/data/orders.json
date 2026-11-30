@@ -1,0 +1,20 @@
+[
+  {
+    "order_id": "A-1001",
+    "status": "shipped",
+    "carrier": "DHL",
+    "eta": "2026-12-02"
+  },
+  {
+    "order_id": "A-1002",
+    "status": "processing",
+    "carrier": null,
+    "eta": "2026-12-05"
+  },
+  {
+    "order_id": "A-1003",
+    "status": "delivered",
+    "carrier": "Post AT",
+    "eta": "2026-11-28"
+  }
+]

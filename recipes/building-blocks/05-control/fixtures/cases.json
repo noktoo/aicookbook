@@ -1,0 +1,62 @@
+[
+  {
+    "id": "question-goes-to-the-llm",
+    "input": {
+      "input": "What is machine learning?"
+    },
+    "mock": {
+      "intent_classification": {
+        "intent": "question",
+        "confidence": 0.9,
+        "reasoning": "..."
+      },
+      "chat": [
+        {
+          "text": "Machine learning lets software learn patterns from data.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "intent": "question",
+      "handled_by": "llm",
+      "response": "Machine learning lets software learn patterns from data."
+    }
+  },
+  {
+    "id": "request-is-handled-in-code",
+    "input": {
+      "input": "Please schedule a meeting for tomorrow"
+    },
+    "mock": {
+      "intent_classification": {
+        "intent": "request",
+        "confidence": 0.9,
+        "reasoning": "..."
+      }
+    },
+    "expect": {
+      "intent": "request",
+      "handled_by": "code",
+      "response": "Processing your request: Please schedule a meeting for tomorrow"
+    }
+  },
+  {
+    "id": "complaint-is-escalated-in-code",
+    "input": {
+      "input": "I'm unhappy with the service quality"
+    },
+    "mock": {
+      "intent_classification": {
+        "intent": "complaint",
+        "confidence": 0.9,
+        "reasoning": "..."
+      }
+    },
+    "expect": {
+      "intent": "complaint",
+      "handled_by": "code",
+      "response": "I understand your concern about: I'm unhappy with the service quality. Let me escalate this."
+    }
+  }
+]

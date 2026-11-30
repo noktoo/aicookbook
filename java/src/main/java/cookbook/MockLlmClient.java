@@ -9,13 +9,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** Replays canned responses by schema name. An array is replayed item by item. Thread-safe. */
+/**
+ * Replays canned responses: by schema name for completeJson, under "chat" for chat. An array is replayed
+ * item by item. An item {"$error": code} throws LlmException(code); overloaded, rate_limited and timeout
+ * are retryable. Thread-safe.
+ */
 public final class MockLlmClient implements LlmClient {
 
     public record Call(String schemaName, String system, String user) {}
 
     private final Map<String, Deque<JsonNode>> queues = new HashMap<>();
     private final List<Call> calls = new CopyOnWriteArrayList<>();
+    private final List<List<Chat.Message>> chatCalls = new CopyOnWriteArrayList<>();
 
     public MockLlmClient(JsonNode responses) {
         responses.properties().forEach(entry -> {
@@ -30,13 +35,31 @@ public final class MockLlmClient implements LlmClient {
         return Collections.unmodifiableList(calls);
     }
 
-    @Override
-    public synchronized JsonNode completeJson(String system, String user, String schemaName, JsonNode schema) {
-        calls.add(new Call(schemaName, system, user));
-        Deque<JsonNode> queue = queues.get(schemaName);
-        if (queue == null || queue.isEmpty()) {
-            throw new LlmException("mock: no (more) responses for schema '" + schemaName + "'");
+    public List<List<Chat.Message>> chatCalls() {
+        return Collections.unmodifiableList(chatCalls);
+    }
+
+    private synchronized JsonNode next(String key) {
+        Deque<JsonNode> queue = queues.get(key);
+        if (queue == null || queue.isEmpty()) throw new LlmException("mock: no (more) responses for '" + key + "'");
+        JsonNode item = queue.poll();
+        if (item.isObject() && item.has("$error")) {
+            String code = item.get("$error").asText();
+            throw new LlmException("mock error: " + code, code, LlmException.RETRYABLE_CODES.contains(code));
         }
-        return queue.poll();
+        return item;
+    }
+
+    @Override
+    public JsonNode completeJson(String system, String user, String schemaName, JsonNode schema) {
+        calls.add(new Call(schemaName, system, user));
+        return next(schemaName);
+    }
+
+    @Override
+    public Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
+        calls.add(new Call("chat", system, messages.toString()));
+        chatCalls.add(List.copyOf(messages));
+        return Recipe.JSON.convertValue(next("chat"), Chat.Turn.class);
     }
 }

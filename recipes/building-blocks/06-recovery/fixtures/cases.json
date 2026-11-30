@@ -1,0 +1,118 @@
+[
+  {
+    "id": "ok",
+    "input": {
+      "text": "I'm John Smith, 42, john@example.com"
+    },
+    "mock": {
+      "user_info": [
+        {
+          "name": "John Smith",
+          "email": "john@example.com",
+          "age": 42
+        }
+      ]
+    },
+    "expect": {
+      "status": "ok",
+      "attempts": 1,
+      "message": "John Smith is 42 years old"
+    }
+  },
+  {
+    "id": "degrades-when-optional-data-is-missing",
+    "input": {
+      "text": "My name is John Smith and my email is john@example.com"
+    },
+    "mock": {
+      "user_info": [
+        {
+          "name": "John Smith",
+          "email": "john@example.com",
+          "age": null
+        }
+      ]
+    },
+    "expect": {
+      "status": "degraded",
+      "attempts": 1,
+      "message": "User John Smith has email john@example.com"
+    }
+  },
+  {
+    "id": "retries-a-transient-error",
+    "input": {
+      "text": "My name is John Smith and my email is john@example.com"
+    },
+    "mock": {
+      "user_info": [
+        {
+          "$error": "overloaded"
+        },
+        {
+          "name": "John Smith",
+          "email": "john@example.com",
+          "age": null
+        }
+      ]
+    },
+    "expect": {
+      "status": "degraded",
+      "attempts": 2,
+      "errors": [
+        "overloaded"
+      ]
+    }
+  },
+  {
+    "id": "falls-back-after-max-attempts",
+    "input": {
+      "text": "My name is John Smith and my email is john@example.com"
+    },
+    "mock": {
+      "user_info": [
+        {
+          "$error": "overloaded"
+        },
+        {
+          "$error": "overloaded"
+        },
+        {
+          "$error": "overloaded"
+        }
+      ]
+    },
+    "expect": {
+      "status": "fallback",
+      "attempts": 3,
+      "message": "Sorry, we could not process this request right now. Please try again later.",
+      "data": null,
+      "errors": [
+        "overloaded",
+        "overloaded",
+        "overloaded"
+      ]
+    }
+  },
+  {
+    "id": "does-not-retry-a-permanent-error",
+    "input": {
+      "text": "My name is John Smith and my email is john@example.com"
+    },
+    "mock": {
+      "user_info": [
+        {
+          "$error": "invalid_request"
+        }
+      ]
+    },
+    "expect": {
+      "status": "fallback",
+      "attempts": 1,
+      "message": "Sorry, we could not process this request right now. Please try again later.",
+      "errors": [
+        "invalid_request"
+      ]
+    }
+  }
+]

@@ -1,0 +1,5 @@
+{
+  "max_attempts": 3,
+  "backoff_ms": 20,
+  "fallback_message": "Sorry, we could not process this request right now. Please try again later."
+}

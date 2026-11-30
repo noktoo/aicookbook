@@ -5,6 +5,13 @@ import static cookbook.workflows.Types.*;
 import com.fasterxml.jackson.databind.JsonNode;
 import cookbook.LlmClient;
 import cookbook.Recipe;
+import cookbook.blocks.Control;
+import cookbook.blocks.Feedback;
+import cookbook.blocks.Intelligence;
+import cookbook.blocks.Memory;
+import cookbook.blocks.Recovery;
+import cookbook.blocks.Tools;
+import cookbook.blocks.Validation;
 import cookbook.evals.RoutingAccuracy;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -24,9 +31,11 @@ public final class Registry {
 
     public static final Map<String, Workflow> WORKFLOWS;
 
-    /** Maps a registry id to its asset folder: eval-* -> evals/*, everything else -> workflows/*. */
+    /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, else workflows/*. */
     public static String recipePath(String id) {
-        return id.startsWith("eval-") ? "evals/" + id.substring("eval-".length()) : "workflows/" + id;
+        if (id.startsWith("eval-")) return "evals/" + id.substring("eval-".length());
+        if (id.startsWith("bb-")) return "building-blocks/" + id.substring("bb-".length());
+        return "workflows/" + id;
     }
 
     static {
@@ -37,6 +46,13 @@ public final class Registry {
         workflows.put("04-orchestrator-workers", wrap(OrchestratorInput.class, OrchestratorWorkers::run));
         workflows.put("05-evaluator-optimizer", wrap(EvaluatorOptimizer.Input.class, EvaluatorOptimizer::run));
         workflows.put("eval-routing-accuracy", wrap(RoutingAccuracy.EvalInput.class, RoutingAccuracy::run));
+        workflows.put("bb-01-intelligence", wrap(Intelligence.Input.class, Intelligence::run));
+        workflows.put("bb-02-memory", wrap(Memory.Input.class, Memory::run));
+        workflows.put("bb-03-tools", wrap(Tools.Input.class, Tools::run));
+        workflows.put("bb-04-validation", wrap(Validation.Input.class, Validation::run));
+        workflows.put("bb-05-control", wrap(Control.Input.class, Control::run));
+        workflows.put("bb-06-recovery", wrap(Recovery.Input.class, Recovery::run));
+        workflows.put("bb-07-feedback", wrap(Feedback.Input.class, Feedback::run));
         WORKFLOWS = Map.copyOf(workflows);
     }
 }

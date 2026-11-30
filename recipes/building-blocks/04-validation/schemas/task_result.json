@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "task": {
+      "type": "string",
+      "description": "Short description of the task"
+    },
+    "completed": {
+      "type": "boolean",
+      "description": "Whether the task is already done"
+    },
+    "priority": {
+      "type": "integer",
+      "description": "Priority from 1 (lowest) to 5 (highest)"
+    }
+  },
+  "required": [
+    "task",
+    "completed",
+    "priority"
+  ],
+  "additionalProperties": false,
+  "description": "Extracted task"
+}
