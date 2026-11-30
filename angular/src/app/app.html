@@ -1,0 +1,38 @@
+<main class="layout">
+  <header>
+    <h1>AI Cookbook</h1>
+    <p class="muted">Workflow recipes, run against the cookbook backend</p>
+  </header>
+
+  <nav aria-label="Recipes">
+    @for (recipe of recipes(); track recipe.id) {
+      <button type="button" [class.active]="recipe.id === selectedId()" (click)="select(recipe)">
+        {{ recipe.title }}
+      </button>
+    } @empty {
+      <p class="muted">No recipes loaded.</p>
+    }
+  </nav>
+
+  @if (selected(); as recipe) {
+    <section class="panel">
+      <label for="input">Input (JSON)</label>
+      <textarea id="input" rows="8" spellcheck="false"
+                [value]="inputText()" (input)="inputText.set($any($event.target).value)"></textarea>
+      <button type="button" class="primary" [disabled]="running()" (click)="run()">
+        {{ running() ? 'Running…' : 'Run ' + recipe.id }}
+      </button>
+    </section>
+  }
+
+  @if (error(); as message) {
+    <p class="error" role="alert">{{ message }}</p>
+  }
+
+  @if (result(); as value) {
+    <section class="panel">
+      <h2>Result</h2>
+      <pre>{{ value | json }}</pre>
+    </section>
+  }
+</main>

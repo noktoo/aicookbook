@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "properties": {
+    "event_identifier": {
+      "type": "string",
+      "description": "Description to identify the existing event"
+    },
+    "changes": {
+      "type": "array",
+      "description": "List of changes to make",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "description": "Field to change"
+          },
+          "new_value": {
+            "type": "string",
+            "description": "New value for the field"
+          }
+        },
+        "required": [
+          "field",
+          "new_value"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "participants_to_add": {
+      "type": "array",
+      "description": "New participants to add",
+      "items": {
+        "type": "string"
+      }
+    },
+    "participants_to_remove": {
+      "type": "array",
+      "description": "Participants to remove",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "event_identifier",
+    "changes",
+    "participants_to_add",
+    "participants_to_remove"
+  ],
+  "additionalProperties": false,
+  "description": "Details for modifying an existing event"
+}

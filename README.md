@@ -1,0 +1,81 @@
+# Polyglot AI Cookbook
+
+LLM patterns as **language-neutral recipes**, each implemented in Python, TypeScript, C# and Java, plus an Angular UI. Based on [daveebbelaar/ai-cookbook](https://github.com/daveebbelaar/ai-cookbook) (MIT).
+
+The idea: prompts, JSON schemas, thresholds and test cases live **once** in `recipes/`. Every language loads them at runtime and runs the same fixture tests. That keeps the ports identical in behaviour instead of slowly drifting apart.
+
+## Layout
+
+```text
+recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
+docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
+python/                       reference implementation (uv, pytest)
+typescript/                   Node implementation + HTTP server for the UI (vitest)
+csharp/                       .NET 10 implementation (xUnit v3)
+java/                         Java 21 implementation (Maven, JUnit 5)
+angular/                      UI client for the HTTP contract (no API keys in the browser)
+```
+
+## Recipes
+
+| Recipe | Pattern | Python | TS | C# | Java |
+|--------|---------|:------:|:--:|:--:|:----:|
+| [01 · Prompt chaining](recipes/workflows/01-prompt-chaining) | fixed steps + gate | ✅ | ✅ | ✅ | ✅ |
+| [02 · Routing](recipes/workflows/02-routing) | classify, then specialised handler | ✅ | ✅ | ✅ | ✅ |
+| [03 · Parallelization](recipes/workflows/03-parallelization) | concurrent guardrails | ✅ | ✅ | ✅ | ✅ |
+| [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ |
+
+Planned next, from the original repo: `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
+
+## Providers
+
+Each language has one small `LlmClient` abstraction with three implementations:
+
+- **Anthropic**: Messages API with native structured outputs (`output_config.format`)
+- **OpenAI**: Responses API with a strict JSON schema
+- **Mock**: replays fixture responses, used by all tests (no API key needed)
+
+Choose with `LLM_PROVIDER=anthropic|openai`, optionally `LLM_MODEL=...`. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (see `.env.example`).
+
+## Quick start
+
+```bash
+# Python
+cd python && uv sync && uv run pytest
+uv run cookbook 01-prompt-chaining                 # live call, uses the fixture's example input
+
+# TypeScript
+cd typescript && npm ci && npm test
+npm run cookbook -- 02-routing '{"user_input": "Move the team meeting to Friday 3pm"}'
+npm run serve                                      # HTTP API on :3000
+
+# Angular (with the TS server running)
+cd angular && npm ci && npm start                  # http://localhost:4200, proxies /api to :3000
+
+# C#
+cd csharp && dotnet test tests/Cookbook.Tests
+dotnet run --project src/Cookbook -- 03-parallelization
+
+# Java
+cd java && mvn verify
+mvn -q compile exec:java -Dexec.args="04-orchestrator-workers"
+```
+
+## Adding a recipe
+
+1. Write the spec in `recipes/<area>/<recipe>/README.md`: steps, control logic, input and result shape.
+2. Add the prompts, schemas, `config.json` and `fixtures/cases.json` (at least one happy path and one early exit).
+3. Implement it in Python first (reference), register it, and get the fixture tests green.
+4. Port it to the other languages until their fixture tests pass too.
+
+See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema subset, naming, mock semantics, HTTP contract).
+
+## Status
+
+| Part | Verified |
+|------|----------|
+| Python | fixture tests + offline wire tests for both providers |
+| TypeScript | type-checked against the SDKs, fixture, wire and server tests |
+| Angular | build + component tests |
+| Java | workflow logic compiled and run against all fixtures; the two SDK adapters still need their first CI run |
+| C# | written against the SDK sources (Anthropic 13.14, OpenAI 2.15); still needs its first compile in CI |

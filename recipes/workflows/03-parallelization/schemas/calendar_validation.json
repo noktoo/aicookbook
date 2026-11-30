@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "is_calendar_request": {
+      "type": "boolean",
+      "description": "Whether this is a calendar request"
+    },
+    "confidence_score": {
+      "type": "number",
+      "description": "Confidence score between 0 and 1"
+    }
+  },
+  "required": [
+    "is_calendar_request",
+    "confidence_score"
+  ],
+  "additionalProperties": false,
+  "description": "Guardrail: is this a calendar request?"
+}

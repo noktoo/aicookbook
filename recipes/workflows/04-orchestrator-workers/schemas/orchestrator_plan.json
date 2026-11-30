@@ -1,0 +1,52 @@
+{
+  "type": "object",
+  "properties": {
+    "topic_analysis": {
+      "type": "string",
+      "description": "Analysis of the blog topic"
+    },
+    "target_audience": {
+      "type": "string",
+      "description": "Intended audience for the blog"
+    },
+    "sections": {
+      "type": "array",
+      "description": "Sections to write, in order",
+      "items": {
+        "type": "object",
+        "properties": {
+          "section_type": {
+            "type": "string",
+            "description": "Type of blog section to write"
+          },
+          "description": {
+            "type": "string",
+            "description": "What this section should cover"
+          },
+          "style_guide": {
+            "type": "string",
+            "description": "Writing style for this section"
+          },
+          "target_length": {
+            "type": "integer",
+            "description": "Target word count for this section"
+          }
+        },
+        "required": [
+          "section_type",
+          "description",
+          "style_guide",
+          "target_length"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "topic_analysis",
+    "target_audience",
+    "sections"
+  ],
+  "additionalProperties": false,
+  "description": "Orchestrator plan"
+}

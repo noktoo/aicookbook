@@ -1,0 +1,107 @@
+[
+  {
+    "id": "technical-blog",
+    "input": {
+      "topic": "The impact of AI on software development",
+      "target_length": 1200,
+      "style": "technical but accessible"
+    },
+    "mock": {
+      "orchestrator_plan": {
+        "topic_analysis": "How AI assistants change everyday software engineering.",
+        "target_audience": "Software engineers and engineering leads",
+        "sections": [
+          {
+            "section_type": "Introduction",
+            "description": "Why AI matters for developers now",
+            "style_guide": "Concise, engaging",
+            "target_length": 150
+          },
+          {
+            "section_type": "Practical impact",
+            "description": "Coding, review and testing with AI",
+            "style_guide": "Concrete examples",
+            "target_length": 400
+          },
+          {
+            "section_type": "Conclusion",
+            "description": "What teams should do next",
+            "style_guide": "Actionable",
+            "target_length": 150
+          }
+        ]
+      },
+      "section_content": [
+        {
+          "content": "AI assistants have moved from novelty to daily tool.",
+          "key_points": [
+            "adoption"
+          ]
+        },
+        {
+          "content": "Teams use AI for drafting code, reviewing diffs and generating tests.",
+          "key_points": [
+            "coding",
+            "review",
+            "tests"
+          ]
+        },
+        {
+          "content": "Start small, measure, and keep humans in the loop.",
+          "key_points": [
+            "next steps"
+          ]
+        }
+      ],
+      "review_feedback": {
+        "cohesion_score": 0.86,
+        "suggested_edits": [
+          {
+            "section_name": "Introduction",
+            "suggested_edit": "Add a transition into the practical section."
+          }
+        ],
+        "final_version": "# The impact of AI on software development\n\nAI assistants have moved from novelty to daily tool. ..."
+      }
+    },
+    "expect": {
+      "plan": {
+        "target_audience": "Software engineers and engineering leads"
+      },
+      "sections": [
+        {
+          "section_type": "Introduction",
+          "content": {
+            "content": "AI assistants have moved from novelty to daily tool.",
+            "key_points": [
+              "adoption"
+            ]
+          }
+        },
+        {
+          "section_type": "Practical impact",
+          "content": {
+            "content": "Teams use AI for drafting code, reviewing diffs and generating tests.",
+            "key_points": [
+              "coding",
+              "review",
+              "tests"
+            ]
+          }
+        },
+        {
+          "section_type": "Conclusion",
+          "content": {
+            "content": "Start small, measure, and keep humans in the loop.",
+            "key_points": [
+              "next steps"
+            ]
+          }
+        }
+      ],
+      "review": {
+        "cohesion_score": 0.86
+      }
+    }
+  }
+]

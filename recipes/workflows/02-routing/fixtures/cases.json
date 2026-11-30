@@ -1,0 +1,108 @@
+[
+  {
+    "id": "new-event",
+    "input": {
+      "user_input": "Let's schedule a team meeting next Tuesday at 2pm with Alice and Bob",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "calendar_request_type": {
+        "request_type": "new_event",
+        "confidence_score": 0.95,
+        "description": "Team meeting next Tuesday at 2pm with Alice and Bob"
+      },
+      "new_event_details": {
+        "name": "Team meeting",
+        "date": "2026-12-01T14:00:00",
+        "duration_minutes": 60,
+        "participants": [
+          "Alice",
+          "Bob"
+        ]
+      }
+    },
+    "expect": {
+      "status": "handled",
+      "route": {
+        "request_type": "new_event"
+      },
+      "response": {
+        "success": true,
+        "message": "Created new event 'Team meeting' for 2026-12-01T14:00:00 with Alice, Bob",
+        "calendar_link": "calendar://new?event=Team%20meeting"
+      }
+    }
+  },
+  {
+    "id": "modify-event",
+    "input": {
+      "user_input": "Can you move the team meeting with Alice and Bob to Wednesday at 3pm instead?",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "calendar_request_type": {
+        "request_type": "modify_event",
+        "confidence_score": 0.9,
+        "description": "Move team meeting with Alice and Bob to Wednesday 3pm"
+      },
+      "modify_event_details": {
+        "event_identifier": "Team meeting with Alice and Bob",
+        "changes": [
+          {
+            "field": "date",
+            "new_value": "2026-12-02T15:00:00"
+          }
+        ],
+        "participants_to_add": [],
+        "participants_to_remove": []
+      }
+    },
+    "expect": {
+      "status": "handled",
+      "route": {
+        "request_type": "modify_event"
+      },
+      "response": {
+        "success": true,
+        "message": "Modified event 'Team meeting with Alice and Bob' with the requested changes",
+        "calendar_link": "calendar://modify?event=Team%20meeting%20with%20Alice%20and%20Bob"
+      }
+    }
+  },
+  {
+    "id": "unsupported-request",
+    "input": {
+      "user_input": "What's the weather like today?",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "calendar_request_type": {
+        "request_type": "other",
+        "confidence_score": 0.95,
+        "description": "Weather question"
+      }
+    },
+    "expect": {
+      "status": "unsupported",
+      "response": null
+    }
+  },
+  {
+    "id": "low-confidence",
+    "input": {
+      "user_input": "meeting thing",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "calendar_request_type": {
+        "request_type": "new_event",
+        "confidence_score": 0.3,
+        "description": "meeting thing"
+      }
+    },
+    "expect": {
+      "status": "low_confidence",
+      "response": null
+    }
+  }
+]

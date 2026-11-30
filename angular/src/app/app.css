@@ -1,0 +1,77 @@
+:host {
+  display: block;
+  font-family: system-ui, sans-serif;
+  color: #1f2328;
+}
+.layout {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px;
+  display: grid;
+  gap: 16px;
+}
+h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+.muted {
+  color: #59636e;
+  margin: 4px 0 0;
+}
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+button {
+  font: inherit;
+  padding: 8px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+button.active {
+  border-color: #0969da;
+  color: #0969da;
+}
+button.primary {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  justify-self: start;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.panel {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid #d1d9e0;
+  border-radius: 8px;
+}
+textarea,
+pre {
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+textarea {
+  padding: 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+}
+pre {
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.error {
+  color: #d1242f;
+  margin: 0;
+}

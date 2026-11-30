@@ -1,0 +1,81 @@
+[
+  {
+    "id": "valid-calendar-request",
+    "input": {
+      "user_input": "Let's schedule a 1h team meeting next Tuesday at 2pm with Alice and Bob to discuss the project roadmap.",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "event_extraction": {
+        "description": "1h team meeting next Tuesday at 2pm with Alice and Bob to discuss the project roadmap",
+        "is_calendar_event": true,
+        "confidence_score": 0.95
+      },
+      "event_details": {
+        "name": "Project roadmap meeting",
+        "date": "2026-12-01T14:00:00",
+        "duration_minutes": 60,
+        "participants": [
+          "Alice",
+          "Bob"
+        ]
+      },
+      "event_confirmation": {
+        "confirmation_message": "Your project roadmap meeting with Alice and Bob is set for Tuesday, December 1 at 2pm. - Susie",
+        "calendar_link": null
+      }
+    },
+    "expect": {
+      "status": "accepted",
+      "details": {
+        "duration_minutes": 60,
+        "participants": [
+          "Alice",
+          "Bob"
+        ]
+      },
+      "confirmation": {
+        "confirmation_message": "Your project roadmap meeting with Alice and Bob is set for Tuesday, December 1 at 2pm. - Susie",
+        "calendar_link": null
+      }
+    }
+  },
+  {
+    "id": "not-a-calendar-request",
+    "input": {
+      "user_input": "Can you send an email to Alice and Bob to discuss the project roadmap?",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "event_extraction": {
+        "description": "Send an email to Alice and Bob",
+        "is_calendar_event": false,
+        "confidence_score": 0.9
+      }
+    },
+    "expect": {
+      "status": "rejected",
+      "details": null,
+      "confirmation": null
+    }
+  },
+  {
+    "id": "low-confidence-is-rejected",
+    "input": {
+      "user_input": "Maybe we should meet sometime?",
+      "today": "Monday, November 30, 2026"
+    },
+    "mock": {
+      "event_extraction": {
+        "description": "Vague meeting idea",
+        "is_calendar_event": true,
+        "confidence_score": 0.4
+      }
+    },
+    "expect": {
+      "status": "rejected",
+      "details": null,
+      "confirmation": null
+    }
+  }
+]

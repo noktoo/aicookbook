@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "content": {
+      "type": "string",
+      "description": "Written content for the section"
+    },
+    "key_points": {
+      "type": "array",
+      "description": "Main points covered",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "content",
+    "key_points"
+  ],
+  "additionalProperties": false,
+  "description": "Worker output"
+}
