@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "properties": {
+    "cohesion_score": {
+      "type": "number",
+      "description": "How well sections flow together, between 0 and 1"
+    },
+    "suggested_edits": {
+      "type": "array",
+      "description": "Suggested edits by section",
+      "items": {
+        "type": "object",
+        "properties": {
+          "section_name": {
+            "type": "string",
+            "description": "Name of the section"
+          },
+          "suggested_edit": {
+            "type": "string",
+            "description": "Suggested edit"
+          }
+        },
+        "required": [
+          "section_name",
+          "suggested_edit"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "final_version": {
+      "type": "string",
+      "description": "Complete, polished blog post"
+    }
+  },
+  "required": [
+    "cohesion_score",
+    "suggested_edits",
+    "final_version"
+  ],
+  "additionalProperties": false,
+  "description": "Reviewer output"
+}

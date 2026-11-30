@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "is_safe": {
+      "type": "boolean",
+      "description": "Whether the input appears safe"
+    },
+    "risk_flags": {
+      "type": "array",
+      "description": "List of potential security concerns",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "is_safe",
+    "risk_flags"
+  ],
+  "additionalProperties": false,
+  "description": "Guardrail: prompt injection / manipulation check"
+}

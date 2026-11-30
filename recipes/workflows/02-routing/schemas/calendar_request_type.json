@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "request_type": {
+      "type": "string",
+      "enum": [
+        "new_event",
+        "modify_event",
+        "other"
+      ],
+      "description": "Type of calendar request"
+    },
+    "confidence_score": {
+      "type": "number",
+      "description": "Confidence score between 0 and 1"
+    },
+    "description": {
+      "type": "string",
+      "description": "Cleaned description of the request"
+    }
+  },
+  "required": [
+    "request_type",
+    "confidence_score",
+    "description"
+  ],
+  "additionalProperties": false,
+  "description": "Router decision"
+}

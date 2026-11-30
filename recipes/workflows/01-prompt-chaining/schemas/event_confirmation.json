@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "confirmation_message": {
+      "type": "string",
+      "description": "Natural language confirmation message"
+    },
+    "calendar_link": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Generated calendar link if applicable, otherwise null"
+    }
+  },
+  "required": [
+    "confirmation_message",
+    "calendar_link"
+  ],
+  "additionalProperties": false,
+  "description": "Step 3: confirmation message"
+}

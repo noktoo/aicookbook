@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Name of the event"
+    },
+    "date": {
+      "type": "string",
+      "description": "Date and time of the event in ISO 8601"
+    },
+    "duration_minutes": {
+      "type": "integer",
+      "description": "Expected duration in minutes"
+    },
+    "participants": {
+      "type": "array",
+      "description": "List of participants",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "name",
+    "date",
+    "duration_minutes",
+    "participants"
+  ],
+  "additionalProperties": false,
+  "description": "Specific event details"
+}

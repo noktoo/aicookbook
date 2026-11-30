@@ -1,0 +1,24 @@
+{
+  "type": "object",
+  "properties": {
+    "description": {
+      "type": "string",
+      "description": "Raw description of the event"
+    },
+    "is_calendar_event": {
+      "type": "boolean",
+      "description": "Whether this text describes a calendar event"
+    },
+    "confidence_score": {
+      "type": "number",
+      "description": "Confidence score between 0 and 1"
+    }
+  },
+  "required": [
+    "description",
+    "is_calendar_event",
+    "confidence_score"
+  ],
+  "additionalProperties": false,
+  "description": "Step 1: extract basic event information"
+}
