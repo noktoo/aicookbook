@@ -1,0 +1,142 @@
+[
+  {
+    "id": "scores-a-small-golden-set",
+    "input": {
+      "cases": [
+        {
+          "id": "a",
+          "input": {
+            "user_input": "Schedule a sync tomorrow"
+          },
+          "expected": "new_event"
+        },
+        {
+          "id": "b",
+          "input": {
+            "user_input": "Move my 1:1 to Friday"
+          },
+          "expected": "modify_event"
+        },
+        {
+          "id": "c",
+          "input": {
+            "user_input": "Add Bob to the planning"
+          },
+          "expected": "modify_event"
+        },
+        {
+          "id": "d",
+          "input": {
+            "user_input": "What's the weather?"
+          },
+          "expected": "other"
+        }
+      ]
+    },
+    "mock": {
+      "calendar_request_type": [
+        {
+          "request_type": "new_event",
+          "confidence_score": 0.95,
+          "description": "..."
+        },
+        {
+          "request_type": "modify_event",
+          "confidence_score": 0.9,
+          "description": "..."
+        },
+        {
+          "request_type": "new_event",
+          "confidence_score": 0.6,
+          "description": "..."
+        },
+        {
+          "request_type": "other",
+          "confidence_score": 0.99,
+          "description": "..."
+        }
+      ]
+    },
+    "expect": {
+      "total": 4,
+      "correct": 3,
+      "accuracy": 0.75,
+      "min_accuracy": 0.9,
+      "passed": false,
+      "per_label": {
+        "new_event": {
+          "precision": 0.5,
+          "recall": 1.0,
+          "support": 1
+        },
+        "modify_event": {
+          "precision": 1.0,
+          "recall": 0.5,
+          "support": 2
+        },
+        "other": {
+          "precision": 1.0,
+          "recall": 1.0,
+          "support": 1
+        }
+      },
+      "failures": [
+        {
+          "id": "c",
+          "expected": "modify_event",
+          "predicted": "new_event",
+          "confidence": 0.6
+        }
+      ]
+    }
+  },
+  {
+    "id": "passes-when-all-correct",
+    "input": {
+      "cases": [
+        {
+          "id": "a",
+          "input": {
+            "user_input": "Book a call"
+          },
+          "expected": "new_event"
+        },
+        {
+          "id": "b",
+          "input": {
+            "user_input": "Hi"
+          },
+          "expected": "other"
+        }
+      ]
+    },
+    "mock": {
+      "calendar_request_type": [
+        {
+          "request_type": "new_event",
+          "confidence_score": 0.9,
+          "description": "..."
+        },
+        {
+          "request_type": "other",
+          "confidence_score": 0.9,
+          "description": "..."
+        }
+      ]
+    },
+    "expect": {
+      "total": 2,
+      "correct": 2,
+      "accuracy": 1.0,
+      "passed": true,
+      "per_label": {
+        "modify_event": {
+          "precision": null,
+          "recall": null,
+          "support": 0
+        }
+      },
+      "failures": []
+    }
+  }
+]

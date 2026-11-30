@@ -11,6 +11,7 @@ import cookbook.workflows.Registry;
  *   mvn -q compile exec:java -Dexec.args="01-prompt-chaining"
  *   mvn -q compile exec:java -Dexec.args="02-routing '{\"user_input\": \"Move my 1:1 to Friday\"}'"
  *   LLM_PROVIDER=openai mvn -q compile exec:java -Dexec.args="03-parallelization"
+ *   mvn -q compile exec:java -Dexec.args="eval-routing-accuracy"     # runs the golden set
  * </pre>
  */
 public final class Cli {
@@ -24,8 +25,10 @@ public final class Cli {
         JsonNode input;
         if (args.length > 1) {
             input = Recipe.JSON.readTree(args[1]);
+        } else if (args[0].startsWith("eval-")) {
+            input = Recipe.JSON.createObjectNode(); // evals default to their golden set
         } else {
-            ObjectNode example = (ObjectNode) new Recipe("workflows/" + args[0]).cases().get(0).input().deepCopy();
+            ObjectNode example = (ObjectNode) new Recipe(Registry.recipePath(args[0])).cases().get(0).input().deepCopy();
             example.remove("today"); // live runs use the real date
             input = example;
         }

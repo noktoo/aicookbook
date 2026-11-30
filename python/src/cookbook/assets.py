@@ -37,6 +37,10 @@ class Recipe:
     def cases(self) -> list[dict[str, Any]]:
         return _load_json(self.root / "fixtures" / "cases.json")
 
+    def json(self, relative: str) -> Any:
+        """Any other JSON asset of the recipe, e.g. an eval's golden set."""
+        return _load_json(self.root / relative)
+
 
 _PLACEHOLDER = re.compile(r"\{\{(\w+)\}\}")
 

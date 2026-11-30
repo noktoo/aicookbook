@@ -20,7 +20,7 @@ class WorkflowsTest {
 
     static Stream<Arguments> cases() {
         return Registry.WORKFLOWS.keySet().stream().sorted().flatMap(id ->
-                new Recipe("workflows/" + id).cases().stream().map(c -> Arguments.of(id, c.id(), c)));
+                new Recipe(Registry.recipePath(id)).cases().stream().map(c -> Arguments.of(id, c.id(), c)));
     }
 
     @ParameterizedTest(name = "{0}/{1}")

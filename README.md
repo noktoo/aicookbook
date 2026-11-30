@@ -8,7 +8,10 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 
 ```text
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
+recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
+docs/adr/                     architecture decision records
+docs/best-practices.md        production checklist with sources
 python/                       reference implementation (uv, pytest)
 typescript/                   Node implementation + HTTP server for the UI (vitest)
 csharp/                       .NET 10 implementation (xUnit v3)
@@ -25,7 +28,11 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [03 · Parallelization](recipes/workflows/03-parallelization) | concurrent guardrails | ✅ | ✅ | ✅ | ✅ |
 | [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ |
 
-Planned next, from the original repo: `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
+| Eval | Measures | Python | TS | C# | Java |
+|------|----------|:------:|:--:|:--:|:----:|
+| [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
+
+Planned next: `05-evaluator-optimizer`, then from the original repo `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
 
 ## Providers
 
@@ -69,6 +76,12 @@ mvn -q compile exec:java -Dexec.args="04-orchestrator-workers"
 4. Port it to the other languages until their fixture tests pass too.
 
 See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema subset, naming, mock semantics, HTTP contract).
+
+## Architecture and best practices
+
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals)
+- [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
+- Every recipe has a **Production notes** section with pattern-specific advice
 
 ## Official cookbooks
 

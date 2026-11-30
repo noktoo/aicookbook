@@ -1,0 +1,7 @@
+{
+  "target_recipe": "workflows/02-routing",
+  "target_prompt": "route.system",
+  "target_schema": "calendar_request_type",
+  "labels": ["new_event", "modify_event", "other"],
+  "min_accuracy": 0.9
+}

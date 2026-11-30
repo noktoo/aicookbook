@@ -1,0 +1,15 @@
+# Architecture decision records
+
+Decisions that shape this repository, in the format: context, decision, alternatives, consequences. An accepted ADR is not edited later. If a decision changes, write a new ADR that supersedes it and set the old one's status to `Superseded by NNNN`.
+
+| ADR | Decision | Status |
+|-----|----------|--------|
+| [0001](0001-language-neutral-recipe-assets.md) | Prompts, schemas, config and fixtures live once, outside the code | Accepted |
+| [0002](0002-official-sdks-over-frameworks.md) | Official provider SDKs instead of LLM frameworks | Accepted |
+| [0003](0003-native-structured-outputs.md) | Native structured outputs with a portable JSON Schema subset | Accepted |
+| [0004](0004-mock-based-fixture-tests.md) | Deterministic fixture tests with a mock client. Live calls only in a scheduled smoke test | Accepted |
+| [0005](0005-backend-proxy-for-ui-clients.md) | UI clients go through a backend. No API keys in the browser | Accepted |
+| [0006](0006-link-official-cookbooks.md) | Link official cookbooks instead of copying them | Accepted |
+| [0007](0007-evals-as-recipes.md) | Quality is measured with golden-set evals that are themselves recipes | Accepted |
+
+Template: [template.md](template.md)
