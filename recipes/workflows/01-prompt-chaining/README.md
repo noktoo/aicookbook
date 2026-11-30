@@ -53,6 +53,14 @@ Template variables: `today` (e.g. `Monday, November 30, 2026`, English, from `in
 - The gate threshold sits in `config.json` and uses `>=`, the same as all other recipes.
 - The result always contains `extraction`, so you can see why the chain stopped.
 
+## Production notes
+
+- **Gate early, gate cheaply.** Step 1 can run on a small, fast model: it only classifies. Keep the stronger model for steps 2 and 3 and verify with an eval before downgrading.
+- **Validate between steps.** The schema guarantees structure, not meaning. Check `date` (parseable ISO 8601, not in the past) and `duration_minutes` (> 0) in code before step 3, and fail or ask back instead of confirming nonsense.
+- **Timezones.** "Next Tuesday at 2pm" needs the user's timezone, not the server's. Pass it alongside `today`.
+- **Side effects come last**, after an explicit confirmation, and must be idempotent (retries happen).
+- **Trace each step** with its gate decision. A rising rejection rate is an early signal of prompt or traffic drift.
+
 ## See also (official implementations)
 
 - Python, Anthropic: [basic_workflows.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/basic_workflows.ipynb)

@@ -7,15 +7,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Recipe, type Json } from "./assets.js";
 import { createClient, LlmError, type LlmClient } from "./llm.js";
-import { WORKFLOWS, runWorkflow } from "./workflows/index.js";
+import { WORKFLOWS, recipePath, runWorkflow } from "./workflows/index.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
 export function listRecipes(): Json[] {
   return Object.keys(WORKFLOWS).map((id) => {
-    const recipe = new Recipe(`workflows/${id}`);
+    const recipe = new Recipe(recipePath(id));
     const heading = readFileSync(join(recipe.root, "README.md"), "utf-8").split("\n")[0] ?? id;
-    const { today: _today, ...input_example } = recipe.cases()[0]!.input;
+    // Evals default to their golden set, so their example input is empty
+    const { today: _today, ...example } = recipe.cases()[0]!.input;
+    const input_example = id.startsWith("eval-") ? {} : example;
     return { id, title: heading.replace(/^#\s*/, ""), input_example };
   });
 }

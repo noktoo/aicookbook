@@ -31,18 +31,23 @@ export class Recipe {
   }
 
   schema(name: string): Json {
-    return this.json(join("schemas", `${name}.json`));
+    return this.jsonFile(join("schemas", `${name}.json`));
   }
 
   config<T = Json>(): T {
-    return this.json("config.json") as T;
+    return this.jsonFile("config.json") as T;
   }
 
   cases(): FixtureCase[] {
-    return this.json(join("fixtures", "cases.json")) as unknown as FixtureCase[];
+    return this.jsonFile(join("fixtures", "cases.json")) as unknown as FixtureCase[];
   }
 
-  private json(relative: string): Json {
+  /** Any other JSON asset of the recipe, e.g. an eval's golden set. */
+  json<T = Json>(relative: string): T {
+    return JSON.parse(readFileSync(join(this.root, relative), "utf-8")) as T;
+  }
+
+  private jsonFile(relative: string): Json {
     return JSON.parse(readFileSync(join(this.root, relative), "utf-8")) as Json;
   }
 }

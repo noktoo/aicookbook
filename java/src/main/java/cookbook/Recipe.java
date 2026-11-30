@@ -72,6 +72,11 @@ public final class Recipe {
         return cases;
     }
 
+    /** Any other JSON asset of the recipe, e.g. an eval's golden set. */
+    public JsonNode readAsset(String relative) {
+        return readJson(root.resolve(relative));
+    }
+
     /** Replaces {{name}} placeholders. Unknown placeholders are an error, not silently kept. */
     public static String render(String template, Map<String, ?> variables) {
         Matcher matcher = PLACEHOLDER.matcher(template);

@@ -46,6 +46,10 @@ public sealed partial class Recipe
     public IReadOnlyList<FixtureCase> Cases() =>
         JsonSerializer.Deserialize<List<FixtureCase>>(File.ReadAllText(Path.Combine(Root, "fixtures", "cases.json")), Json.Options)!;
 
+    /// <summary>Any other JSON asset of the recipe, e.g. an eval's golden set.</summary>
+    public T ReadAsset<T>(string relative) =>
+        JsonSerializer.Deserialize<T>(File.ReadAllText(Path.Combine(Root, relative)), Cookbook.Json.Options)!;
+
     private JsonElement ReadJson(string relative) =>
         JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, relative))).RootElement.Clone();
 
