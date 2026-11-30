@@ -60,7 +60,7 @@ npm run serve                                      # HTTP API on :3000
 cd angular && npm ci && npm start                  # http://localhost:4200, proxies /api to :3000
 
 # C#
-cd csharp && dotnet test tests/Cookbook.Tests
+cd csharp && dotnet test --project tests/Cookbook.Tests
 dotnet run --project src/Cookbook -- 03-parallelization
 
 # Java
