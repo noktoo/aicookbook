@@ -48,6 +48,15 @@ describe("details", () => {
     expect(workers[1]!.user).toContain("=== Introduction ===");
   });
 
+  it("gives the generator the previous feedback", async () => {
+    const fixture = new Recipe("workflows/05-evaluator-optimizer").cases()[0]!;
+    const llm = new MockClient(fixture.mock);
+    await runWorkflow("05-evaluator-optimizer", llm, fixture.input);
+    const generators = llm.calls.filter((c) => c.schemaName === "draft");
+    expect(generators[0]!.user).toContain("None yet.");
+    expect(generators[1]!.user).toContain((fixture.mock.evaluation as { feedback: string }[])[0]!.feedback);
+  });
+
   it("fails on missing template variables", () => {
     expect(() => render("Hello {{name}}", {})).toThrow();
   });

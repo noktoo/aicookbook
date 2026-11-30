@@ -27,12 +27,13 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [02 · Routing](recipes/workflows/02-routing) | classify, then specialised handler | ✅ | ✅ | ✅ | ✅ |
 | [03 · Parallelization](recipes/workflows/03-parallelization) | concurrent guardrails | ✅ | ✅ | ✅ | ✅ |
 | [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ |
+| [05 · Evaluator–optimizer](recipes/workflows/05-evaluator-optimizer) | generate, check (code first, then LLM), revise | ✅ | ✅ | ✅ | ✅ |
 
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
 
-Planned next: `05-evaluator-optimizer`, then from the original repo `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
+Planned next, from the original repo: `agents/building-blocks`, `mcp/crash-course`, `knowledge/agentic-rag`.
 
 ## Providers
 

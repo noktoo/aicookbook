@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "description": "Generator output",
+  "properties": {
+    "content": {
+      "type": "string",
+      "description": "The text"
+    },
+    "notes": {
+      "type": "string",
+      "description": "One sentence on what changed compared to the previous attempt"
+    }
+  },
+  "required": [
+    "content",
+    "notes"
+  ],
+  "additionalProperties": false
+}

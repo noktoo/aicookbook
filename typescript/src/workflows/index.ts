@@ -2,6 +2,7 @@
 import type { Json } from "../assets.js";
 import type { LlmClient } from "../llm.js";
 import * as routingAccuracy from "../evals/routingAccuracy.js";
+import * as evaluatorOptimizer from "./evaluatorOptimizer.js";
 import * as orchestratorWorkers from "./orchestratorWorkers.js";
 import * as parallelization from "./parallelization.js";
 import * as promptChaining from "./promptChaining.js";
@@ -14,6 +15,7 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "02-routing": routing.run,
   "03-parallelization": parallelization.run,
   "04-orchestrator-workers": orchestratorWorkers.run,
+  "05-evaluator-optimizer": evaluatorOptimizer.run,
   "eval-routing-accuracy": routingAccuracy.run,
 };
 

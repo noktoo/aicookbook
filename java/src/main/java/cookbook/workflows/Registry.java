@@ -35,6 +35,7 @@ public final class Registry {
         workflows.put("02-routing", wrap(RoutingInput.class, Routing::run));
         workflows.put("03-parallelization", wrap(ParallelizationInput.class, Parallelization::run));
         workflows.put("04-orchestrator-workers", wrap(OrchestratorInput.class, OrchestratorWorkers::run));
+        workflows.put("05-evaluator-optimizer", wrap(EvaluatorOptimizer.Input.class, EvaluatorOptimizer::run));
         workflows.put("eval-routing-accuracy", wrap(RoutingAccuracy.EvalInput.class, RoutingAccuracy::run));
         WORKFLOWS = Map.copyOf(workflows);
     }

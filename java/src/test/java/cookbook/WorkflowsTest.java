@@ -41,6 +41,16 @@ class WorkflowsTest {
     }
 
     @Test
+    void generatorSeesPreviousFeedback() {
+        Recipe.FixtureCase fixture = new Recipe("workflows/05-evaluator-optimizer").cases().get(0);
+        MockLlmClient llm = new MockLlmClient(fixture.mock());
+        Registry.WORKFLOWS.get("05-evaluator-optimizer").run(llm, fixture.input());
+        List<MockLlmClient.Call> generators = llm.calls().stream().filter(c -> c.schemaName().equals("draft")).toList();
+        assertTrue(generators.get(0).user().contains("None yet."));
+        assertTrue(generators.get(1).user().contains(fixture.mock().get("evaluation").get(0).get("feedback").asText()));
+    }
+
+    @Test
     void renderFailsOnMissingVariable() {
         assertThrows(IllegalArgumentException.class, () -> Recipe.render("Hello {{name}}", Map.of()));
     }

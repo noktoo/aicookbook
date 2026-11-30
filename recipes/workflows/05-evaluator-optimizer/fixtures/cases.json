@@ -1,0 +1,175 @@
+[
+  {
+    "id": "accepted-after-revision",
+    "input": {
+      "task": "Write a short release note for end users about: faster PDF export, a fixed login timeout bug, and a new dark mode.",
+      "criteria": [
+        "Plain language, no internal jargon",
+        "Mentions all three changes",
+        "Friendly but not salesy"
+      ]
+    },
+    "mock": {
+      "draft": [
+        {
+          "content": "We optimized the PDF render pipeline and patched the auth session TTL. Dark mode is live!",
+          "notes": "first draft"
+        },
+        {
+          "content": "PDF export is now faster, you stay signed in reliably, and you can switch to the new dark mode in Settings.",
+          "notes": "removed jargon"
+        }
+      ],
+      "evaluation": [
+        {
+          "status": "NEEDS_IMPROVEMENT",
+          "feedback": "Avoid jargon like 'render pipeline' and 'session TTL'.",
+          "issues": [
+            "Plain language, no internal jargon"
+          ]
+        },
+        {
+          "status": "PASS",
+          "feedback": "",
+          "issues": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "accepted",
+      "iterations": 2,
+      "final": "PDF export is now faster, you stay signed in reliably, and you can switch to the new dark mode in Settings.",
+      "history": [
+        {
+          "draft": {
+            "content": "We optimized the PDF render pipeline and patched the auth session TTL. Dark mode is live!",
+            "notes": "first draft"
+          },
+          "evaluated_by": "llm",
+          "evaluation": {
+            "status": "NEEDS_IMPROVEMENT"
+          }
+        },
+        {
+          "draft": {
+            "content": "PDF export is now faster, you stay signed in reliably, and you can switch to the new dark mode in Settings.",
+            "notes": "removed jargon"
+          },
+          "evaluated_by": "llm",
+          "evaluation": {
+            "status": "PASS"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "word-limit-is-checked-in-code",
+    "input": {
+      "task": "Write a short release note for end users about: faster PDF export, a fixed login timeout bug, and a new dark mode.",
+      "criteria": [
+        "Plain language, no internal jargon",
+        "Mentions all three changes",
+        "Friendly but not salesy"
+      ],
+      "max_words": 12
+    },
+    "mock": {
+      "draft": [
+        {
+          "content": "Great news everyone: exporting PDFs is now much faster than before, logging in no longer times out unexpectedly, and dark mode has arrived.",
+          "notes": "first draft"
+        },
+        {
+          "content": "Faster PDF export, reliable login, and a new dark mode.",
+          "notes": "shortened"
+        }
+      ],
+      "evaluation": [
+        {
+          "status": "PASS",
+          "feedback": "",
+          "issues": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "accepted",
+      "iterations": 2,
+      "final": "Faster PDF export, reliable login, and a new dark mode.",
+      "history": [
+        {
+          "evaluated_by": "rule",
+          "evaluation": {
+            "status": "NEEDS_IMPROVEMENT",
+            "feedback": "The text has 23 words; the limit is 12. Shorten it.",
+            "issues": [
+              "At most 12 words"
+            ]
+          }
+        },
+        {
+          "evaluated_by": "llm",
+          "evaluation": {
+            "status": "PASS"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "stops-at-max-iterations",
+    "input": {
+      "task": "Write a short release note for end users about: faster PDF export, a fixed login timeout bug, and a new dark mode.",
+      "criteria": [
+        "Plain language, no internal jargon",
+        "Mentions all three changes",
+        "Friendly but not salesy"
+      ]
+    },
+    "mock": {
+      "draft": [
+        {
+          "content": "a",
+          "notes": ""
+        },
+        {
+          "content": "b",
+          "notes": ""
+        },
+        {
+          "content": "c",
+          "notes": ""
+        }
+      ],
+      "evaluation": [
+        {
+          "status": "NEEDS_IMPROVEMENT",
+          "feedback": "x",
+          "issues": [
+            "x"
+          ]
+        },
+        {
+          "status": "NEEDS_IMPROVEMENT",
+          "feedback": "y",
+          "issues": [
+            "y"
+          ]
+        },
+        {
+          "status": "NEEDS_IMPROVEMENT",
+          "feedback": "z",
+          "issues": [
+            "z"
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "max_iterations_reached",
+      "iterations": 3,
+      "final": "c"
+    }
+  }
+]
