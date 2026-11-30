@@ -56,6 +56,15 @@ def test_worker_sees_previous_sections() -> None:
     assert "=== Introduction ===" in worker_prompts[1]
 
 
+def test_generator_sees_previous_feedback() -> None:
+    case = Recipe("workflows/05-evaluator-optimizer").cases()[0]
+    llm = MockClient(case["mock"])
+    WORKFLOWS["05-evaluator-optimizer"](llm, case["input"])
+    generator_prompts = [user for name, _, user in llm.calls if name == "draft"]
+    assert "None yet." in generator_prompts[0]
+    assert case["mock"]["evaluation"][0]["feedback"] in generator_prompts[1]
+
+
 def test_render_fails_on_missing_variable() -> None:
     with pytest.raises(KeyError):
         render("Hello {{name}}")

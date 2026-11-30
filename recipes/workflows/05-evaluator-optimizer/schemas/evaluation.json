@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "description": "Evaluator verdict",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "PASS",
+        "NEEDS_IMPROVEMENT"
+      ],
+      "description": "PASS only if every criterion is fully met"
+    },
+    "feedback": {
+      "type": "string",
+      "description": "Concrete, actionable feedback for the next attempt (empty if PASS)"
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Criteria that are not met"
+    }
+  },
+  "required": [
+    "status",
+    "feedback",
+    "issues"
+  ],
+  "additionalProperties": false
+}

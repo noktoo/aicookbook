@@ -37,6 +37,17 @@ public class WorkflowTests
     }
 
     [Fact]
+    public async Task GeneratorSeesPreviousFeedback()
+    {
+        var fixture = new Recipe("workflows/05-evaluator-optimizer").Cases()[0];
+        var llm = new MockLlmClient(fixture.Mock);
+        await Registry.Workflows["05-evaluator-optimizer"](llm, fixture.Input, CancellationToken.None);
+        var generators = llm.Calls.Where(c => c.SchemaName == "draft").ToList();
+        Assert.Contains("None yet.", generators[0].User);
+        Assert.Contains(fixture.Mock["evaluation"]![0]!["feedback"]!.GetValue<string>(), generators[1].User);
+    }
+
+    [Fact]
     public void RenderFailsOnMissingVariable() =>
         Assert.Throws<KeyNotFoundException>(() => Recipe.Render("Hello {{name}}", new Dictionary<string, object>()));
 
