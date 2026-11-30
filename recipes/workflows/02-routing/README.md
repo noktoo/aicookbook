@@ -56,3 +56,12 @@ The response is built **deterministically in code**, not by the LLM. The text mu
 
 - Low confidence and unsupported requests are explicit statuses instead of `None`.
 - The `modify_event` prompt now gets `today` too, so relative dates ("Wednesday") resolve correctly.
+
+## See also (official implementations)
+
+- Python, Anthropic: [basic_workflows.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/basic_workflows.ipynb)
+- Java, Spring AI: [agentic-patterns/routing-workflow](https://github.com/spring-projects/spring-ai-examples/tree/main/agentic-patterns/routing-workflow)
+- TypeScript, AI SDK: [Workflow patterns](https://ai-sdk.dev/docs/agents/workflows) · Cloudflare: [Agentic patterns](https://developers.cloudflare.com/agents/concepts/agentic-patterns/)
+- C#: [Microsoft Agent Framework workflows](https://learn.microsoft.com/agent-framework/)
+
+More in [docs/official-cookbooks.md](../../../docs/official-cookbooks.md).

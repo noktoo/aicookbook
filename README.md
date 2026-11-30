@@ -70,6 +70,19 @@ mvn -q compile exec:java -Dexec.args="04-orchestrator-workers"
 
 See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema subset, naming, mock semantics, HTTP contract).
 
+## Official cookbooks
+
+For the official example collections per language (Anthropic, OpenAI, Spring AI, LangChain4j, Microsoft, Vercel AI SDK, Angular, Koog) and which of them implement the same patterns, see [docs/official-cookbooks.md](docs/official-cookbooks.md).
+
+## Staying current
+
+| What | How |
+|------|-----|
+| SDK and tool versions | Dependabot opens weekly grouped PRs (`.github/dependabot.yml`). CI tests them against the fixtures. |
+| Links to official sources | A weekly link check opens an issue on dead links (`.github/workflows/links.yml`). |
+| Model IDs and provider APIs | A monthly live smoke test (`.github/workflows/live-smoke.yml`). Needs `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` as repo secrets and is skipped without them. |
+| New official sources | A quarterly review updates `docs/official-cookbooks.md`. |
+
 ## Status
 
 | Part | Verified |

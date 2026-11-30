@@ -1,0 +1,40 @@
+# Weekly, grouped update PRs. CI runs the fixture tests on every PR.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /python
+    schedule: { interval: weekly, day: monday }
+    groups:
+      python: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /typescript
+    schedule: { interval: weekly, day: monday }
+    groups:
+      llm-sdks: { patterns: ["@anthropic-ai/sdk", "openai"] }
+      dev-tooling: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /angular
+    schedule: { interval: weekly, day: monday }
+    groups:
+      angular: { patterns: ["@angular/*", "@angular-devkit/*", "typescript", "rxjs", "zone.js"] }
+      dev-tooling: { patterns: ["*"] }
+
+  - package-ecosystem: nuget
+    directories: ["/csharp/src/Cookbook", "/csharp/tests/Cookbook.Tests"]
+    schedule: { interval: weekly, day: monday }
+    groups:
+      dotnet: { patterns: ["*"] }
+
+  - package-ecosystem: maven
+    directory: /java
+    schedule: { interval: weekly, day: monday }
+    groups:
+      java: { patterns: ["*"] }
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions: { patterns: ["*"] }

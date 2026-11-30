@@ -1,0 +1,37 @@
+name: links
+
+# Weekly check of all links in Markdown files. Dead links open (or update) one issue.
+on:
+  schedule:
+    - cron: "17 5 * * 1" # Mondays 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check links
+        id: lychee
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --max-retries 3
+            --exclude "^https?://localhost"
+            --exclude-path "**/node_modules/**"
+            "./**/*.md"
+          fail: false
+
+      - name: Open issue for dead links
+        if: steps.lychee.outputs.exit_code != 0
+        uses: peter-evans/create-issue-from-file@v5
+        with:
+          title: Dead links in documentation
+          content-filepath: ./lychee/out.md
+          labels: documentation, automated

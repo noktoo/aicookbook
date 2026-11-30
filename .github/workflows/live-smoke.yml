@@ -1,0 +1,52 @@
+name: live-smoke
+
+# Monthly calls against the real providers: catches retired model IDs and API changes
+# that the mock-based CI cannot see. Each provider is skipped when its secret is missing.
+# Cost: a handful of small requests per run.
+on:
+  schedule:
+    - cron: "23 6 3 * *" # 3rd of each month, 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [anthropic, openai]
+    defaults: { run: { working-directory: python } }
+    env:
+      LLM_PROVIDER: ${{ matrix.provider }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check secret
+        id: key
+        run: |
+          case "$LLM_PROVIDER" in
+            anthropic) key="$ANTHROPIC_API_KEY" ;;
+            openai)    key="$OPENAI_API_KEY" ;;
+          esac
+          if [ -n "$key" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No API key for $LLM_PROVIDER, skipping live smoke test"
+          fi
+
+      - uses: astral-sh/setup-uv@v7
+        if: steps.key.outputs.present == 'true'
+
+      - name: Run recipes live
+        if: steps.key.outputs.present == 'true'
+        run: |
+          uv sync
+          # Cheap recipes only: 2-4 small calls each
+          uv run cookbook 01-prompt-chaining
+          uv run cookbook 02-routing
+          uv run cookbook 03-parallelization

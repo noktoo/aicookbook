@@ -52,3 +52,12 @@ Template variables: `today` (e.g. `Monday, November 30, 2026`, English, from `in
 
 - The gate threshold sits in `config.json` and uses `>=`, the same as all other recipes.
 - The result always contains `extraction`, so you can see why the chain stopped.
+
+## See also (official implementations)
+
+- Python, Anthropic: [basic_workflows.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/basic_workflows.ipynb)
+- Java, Spring AI: [agentic-patterns/chain-workflow](https://github.com/spring-projects/spring-ai-examples/tree/main/agentic-patterns/chain-workflow)
+- TypeScript, AI SDK: [Workflow patterns](https://ai-sdk.dev/docs/agents/workflows) · Cloudflare: [Agentic patterns](https://developers.cloudflare.com/agents/concepts/agentic-patterns/)
+- C#: [Microsoft Agent Framework workflows](https://learn.microsoft.com/agent-framework/)
+
+More in [docs/official-cookbooks.md](../../../docs/official-cookbooks.md).
