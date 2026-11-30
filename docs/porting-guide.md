@@ -89,3 +89,9 @@ Today the TypeScript server implements it (`typescript/src/server.ts`).
 - Every agent connects to `MCP_SERVER_COMMAND` over stdio when it is set, so any language's agent can use any language's server. Otherwise it uses its own server: in-process where the SDK supports it (Python `Client(server)`, TypeScript `InMemoryTransport`, C# streams over pipes), as a stdio subprocess otherwise (Java).
 - CI runs a cross-language interop job (Python agent ↔ TypeScript server).
 
+## 7. Agentic RAG
+
+- The tools are **plain code over the notes folder**, not an SDK feature. Results and error texts must match `recipes/knowledge/agentic-rag/fixtures/tools.json` exactly; every language tests them.
+- Use the language's own regex engine, case-insensitive (Python `re.IGNORECASE`, JavaScript flag `i`, .NET `IgnoreCase | CultureInvariant` with a match timeout, Java `CASE_INSENSITIVE | UNICODE_CASE`). Fixtures only use the common subset of the four flavours.
+- Path checks: resolve against the notes folder, follow symlinks where the file exists, require the parent to be exactly the notes folder.
+- The final answer is a `submit_answer` tool call, not prose: that gives structured output through the same `chat` loop and lets code verify every citation before accepting it.

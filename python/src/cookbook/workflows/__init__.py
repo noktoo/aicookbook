@@ -2,6 +2,7 @@
 
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, tools, validation
 from cookbook.evals import routing_accuracy
+from cookbook.knowledge import agentic_rag
 from cookbook.mcp import agent as mcp_agent
 from cookbook.workflows import evaluator_optimizer, orchestrator_workers, parallelization, prompt_chaining, routing
 
@@ -20,15 +21,18 @@ WORKFLOWS = {
     "bb-06-recovery": recovery.run,
     "bb-07-feedback": feedback.run,
     "mcp-agent": mcp_agent.run,
+    "kb-agentic-rag": agentic_rag.run,
 }
 
 
 def recipe_path(recipe_id: str) -> str:
-    """Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, else workflows/*."""
+    """Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*."""
     if recipe_id.startswith("eval-"):
         return f"evals/{recipe_id.removeprefix('eval-')}"
     if recipe_id.startswith("mcp-"):
         return f"mcp/{recipe_id.removeprefix('mcp-')}"
+    if recipe_id.startswith("kb-"):
+        return f"knowledge/{recipe_id.removeprefix('kb-')}"
     if recipe_id.startswith("bb-"):
         return f"building-blocks/{recipe_id.removeprefix('bb-')}"
     return f"workflows/{recipe_id}"

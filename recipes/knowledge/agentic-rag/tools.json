@@ -1,0 +1,92 @@
+[
+  {
+    "name": "list_files",
+    "description": "List the note files. Optional glob over file names (only * and ?, case-insensitive), e.g. '*incident*'.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": ["string", "null"],
+          "description": "File name glob without path separators; null means '*.md'"
+        }
+      },
+      "required": ["pattern"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "grep",
+    "description": "Search all notes for lines matching a case-insensitive regular expression. Returns 'file:line: text' (context lines as 'file-line- text').",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string",
+          "description": "Regular expression, e.g. '03:47' or 'deploy.*schedule'"
+        },
+        "max_results": {
+          "type": ["integer", "null"],
+          "description": "Maximum number of matching lines, 1 to 50; null means 30"
+        },
+        "context": {
+          "type": ["integer", "null"],
+          "description": "Lines of context before and after each match, 0 to 5; null means 0"
+        }
+      },
+      "required": ["pattern", "max_results", "context"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "read_file",
+    "description": "Read a line range of one note. Lines are returned as 'number: text'.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "File name as returned by list_files or grep, e.g. '07-data-pipeline-docs.md'"
+        },
+        "offset": {
+          "type": ["integer", "null"],
+          "description": "First line to read, starting at 1; null means 1"
+        },
+        "limit": {
+          "type": ["integer", "null"],
+          "description": "Number of lines, 1 to 200; null means 200"
+        }
+      },
+      "required": ["path", "offset", "limit"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "submit_answer",
+    "description": "Submit the final answer with citations. Every citation is checked against the notes; unverifiable citations are returned as an error to fix.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "answer": {
+          "type": "string",
+          "description": "The answer in plain English"
+        },
+        "citations": {
+          "type": "array",
+          "description": "One entry per claim; empty if the notes do not contain the answer",
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": { "type": "string", "description": "File name, e.g. '03-incident-2024-q3.md'" },
+              "line": { "type": "integer", "description": "Line number where the quote starts" },
+              "quote": { "type": "string", "description": "Exact text from that line (may continue on the following lines)" }
+            },
+            "required": ["file", "line", "quote"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["answer", "citations"],
+      "additionalProperties": false
+    }
+  }
+]

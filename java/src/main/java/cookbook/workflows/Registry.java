@@ -31,10 +31,11 @@ public final class Registry {
 
     public static final Map<String, Workflow> WORKFLOWS;
 
-    /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, else workflows/*. */
+    /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*. */
     public static String recipePath(String id) {
         if (id.startsWith("eval-")) return "evals/" + id.substring("eval-".length());
         if (id.startsWith("bb-")) return "building-blocks/" + id.substring("bb-".length());
+        if (id.startsWith("kb-")) return "knowledge/" + id.substring("kb-".length());
         if (id.startsWith("mcp-")) return "mcp/" + id.substring("mcp-".length());
         return "workflows/" + id;
     }
@@ -55,6 +56,7 @@ public final class Registry {
         workflows.put("bb-06-recovery", wrap(Recovery.Input.class, Recovery::run));
         workflows.put("bb-07-feedback", wrap(Feedback.Input.class, Feedback::run));
         workflows.put("mcp-agent", wrap(cookbook.mcp.Agent.Input.class, cookbook.mcp.Agent::run));
+        workflows.put("kb-agentic-rag", wrap(cookbook.knowledge.AgenticRag.Input.class, cookbook.knowledge.AgenticRag::run));
         WORKFLOWS = Map.copyOf(workflows);
     }
 }

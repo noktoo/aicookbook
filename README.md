@@ -10,6 +10,7 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
 recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus tools.json / data/ where needed)
 recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
+recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG over a notes folder)
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -50,7 +51,11 @@ angular/                      UI client for the HTTP contract (no API keys in th
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
 
-Planned next, from the original repo: `knowledge/agentic-rag`.
+| Knowledge | Shows | Python | TS | C# | Java |
+|-----------|-------|:------:|:--:|:--:|:----:|
+| [Agentic RAG](recipes/knowledge/agentic-rag) | the model searches files with `list_files`, `grep`, `read_file`; citations verified in code | ✅ | ✅ | ✅ | ✅ |
+
+Everything from the original repo's patterns, building blocks, MCP and `knowledge/agentic-rag` is ported.
 
 ## Providers
 
@@ -97,7 +102,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 
@@ -121,5 +126,5 @@ For the official example collections per language (Anthropic, OpenAI, Spring AI,
 | Python | fixture tests + offline wire tests for both providers |
 | TypeScript | type-checked against the SDKs, fixture, wire and server tests |
 | Angular | build + component tests |
-| Java | workflow logic compiled and run against all fixtures; the two SDK adapters still need their first CI run |
-| C# | written against the SDK sources (Anthropic 13.14, OpenAI 2.15); still needs its first compile in CI |
+| Java | compiled and tested in CI (fixtures, MCP over stdio) |
+| C# | compiled and tested in CI (fixtures, MCP in-process) |
