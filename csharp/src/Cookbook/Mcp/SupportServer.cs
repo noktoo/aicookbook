@@ -69,7 +69,7 @@ public static class SupportServer
         builder.Services
             .AddMcpServer(o => o.ServerInfo = options.ServerInfo)
             .WithStdioServerTransport()
-            .WithTools<SupportTools>();
+            .WithTools(options.ToolCollection!);
         await builder.Build().RunAsync();
     }
 
