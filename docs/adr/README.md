@@ -13,5 +13,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0007](0007-evals-as-recipes.md) | Quality is measured with golden-set evals that are themselves recipes | Accepted |
 | [0008](0008-provider-neutral-chat-and-tools.md) | A provider-neutral message and tool format for multi-turn chat | Accepted |
 | [0009](0009-mcp-with-official-sdks.md) | MCP with the official SDKs, idiomatic servers, stdio as the common transport | Accepted |
+| [0010](0010-agentic-rag-with-plain-tools.md) | Agentic RAG with plain file tools, a submit tool and citation checks in code | Accepted |
 
 Template: [template.md](template.md)

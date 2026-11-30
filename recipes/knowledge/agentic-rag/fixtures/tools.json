@@ -1,0 +1,398 @@
+[
+  {
+    "id": "lists-all-notes",
+    "tool": "list_files",
+    "arguments": {
+      "pattern": null
+    },
+    "expect": {
+      "files": [
+        "01-engineering-handbook.md",
+        "02-billing-runbook.md",
+        "03-incident-2024-q3.md",
+        "04-architecture-decisions.md",
+        "05-onboarding-guide.md",
+        "06-customer-support-playbook.md",
+        "07-data-pipeline-docs.md",
+        "08-security-policies.md"
+      ]
+    }
+  },
+  {
+    "id": "glob-is-case-insensitive",
+    "tool": "list_files",
+    "arguments": {
+      "pattern": "*INCIDENT*"
+    },
+    "expect": {
+      "files": [
+        "03-incident-2024-q3.md"
+      ]
+    }
+  },
+  {
+    "id": "glob-with-question-mark",
+    "tool": "list_files",
+    "arguments": {
+      "pattern": "0?-b*.md"
+    },
+    "expect": {
+      "files": [
+        "02-billing-runbook.md"
+      ]
+    }
+  },
+  {
+    "id": "glob-cannot-leave-the-folder",
+    "tool": "list_files",
+    "arguments": {
+      "pattern": "../*"
+    },
+    "expect": {
+      "error": "pattern must be a file name glob without path separators"
+    }
+  },
+  {
+    "id": "grep-finds-lines-in-file-order",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "03:47",
+      "max_results": null,
+      "context": null
+    },
+    "expect": {
+      "matches": [
+        "03-incident-2024-q3.md:31: 1. **Stagger the deploy schedule.** [DONE 2024-08-15] We shifted the nightly deploy job to **03:47 UTC**, giving the European batch ETL a 5-minute buffer to finish even on slow nights. Documented in `07-data-pipeline-docs.md`.",
+        "07-data-pipeline-docs.md:45: The nightly heavy-deploy job — which runs migrations, rebuilds vector indexes, and restarts services — kicks off at **03:47 UTC**. The 5-minute buffer past the European ETL's worst-case finish time is intentional and was set after incident 2024-Q3-007. Do not change this schedule without reading that report and coordinating with the platform team.",
+        "07-data-pipeline-docs.md:47: The exact rationale: the European batch ETL is scheduled at 03:30 UTC and has a worst-observed runtime of 9m50s, putting its absolute latest finish at 03:39:50. The deploy at 03:47 leaves ~7 minutes of buffer in the worst case we've seen, which we round to \"5 minutes safely past worst case\" in shorthand. Anyone changing the deploy time needs to re-derive this from current ETL metrics.",
+        "07-data-pipeline-docs.md:59: 1. The failure alerts fire at 02:30 UTC (so we have a chance to fix things before the deploy at 03:47)"
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "grep-truncates-at-max-results",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "03:47",
+      "max_results": 2,
+      "context": null
+    },
+    "expect": {
+      "matches": [
+        "03-incident-2024-q3.md:31: 1. **Stagger the deploy schedule.** [DONE 2024-08-15] We shifted the nightly deploy job to **03:47 UTC**, giving the European batch ETL a 5-minute buffer to finish even on slow nights. Documented in `07-data-pipeline-docs.md`.",
+        "07-data-pipeline-docs.md:45: The nightly heavy-deploy job — which runs migrations, rebuilds vector indexes, and restarts services — kicks off at **03:47 UTC**. The 5-minute buffer past the European ETL's worst-case finish time is intentional and was set after incident 2024-Q3-007. Do not change this schedule without reading that report and coordinating with the platform team."
+      ],
+      "truncated": true
+    }
+  },
+  {
+    "id": "grep-with-context",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "worst-observed runtime",
+      "max_results": null,
+      "context": 1
+    },
+    "expect": {
+      "matches": [
+        "07-data-pipeline-docs.md-46-",
+        "07-data-pipeline-docs.md:47: The exact rationale: the European batch ETL is scheduled at 03:30 UTC and has a worst-observed runtime of 9m50s, putting its absolute latest finish at 03:39:50. The deploy at 03:47 leaves ~7 minutes of buffer in the worst case we've seen, which we round to \"5 minutes safely past worst case\" in shorthand. Anyone changing the deploy time needs to re-derive this from current ETL metrics.",
+        "07-data-pipeline-docs.md-48-"
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "grep-regex",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "ETL lock|interlock",
+      "max_results": null,
+      "context": 0
+    },
+    "expect": {
+      "matches": [
+        "03-incident-2024-q3.md:32: 2. **Add an ETL lock check** to the deploy script. [DONE 2024-08-22] The deploy script now refuses to run if any ETL transaction is older than 60 seconds.",
+        "03-incident-2024-q3.md:38: - The deploy script needed defense-in-depth — a schedule change is a soft fix; a hard interlock is the real fix."
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "id": "grep-no-matches",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "kubernetes-operator-xyz",
+      "max_results": null,
+      "context": null
+    },
+    "expect": {
+      "matches": [],
+      "truncated": false
+    }
+  },
+  {
+    "id": "grep-invalid-regex-is-a-result",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "(unclosed",
+      "max_results": null,
+      "context": null
+    },
+    "expect": {
+      "error": "invalid pattern: (unclosed"
+    }
+  },
+  {
+    "id": "grep-empty-pattern",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "",
+      "max_results": null,
+      "context": null
+    },
+    "expect": {
+      "error": "pattern must not be empty"
+    }
+  },
+  {
+    "id": "grep-max-results-bounds",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "deploy",
+      "max_results": 0,
+      "context": null
+    },
+    "expect": {
+      "error": "max_results must be between 1 and 50"
+    }
+  },
+  {
+    "id": "grep-context-bounds",
+    "tool": "grep",
+    "arguments": {
+      "pattern": "deploy",
+      "max_results": null,
+      "context": 9
+    },
+    "expect": {
+      "error": "context must be between 0 and 5"
+    }
+  },
+  {
+    "id": "read-a-line-range",
+    "tool": "read_file",
+    "arguments": {
+      "path": "07-data-pipeline-docs.md",
+      "offset": 43,
+      "limit": 3
+    },
+    "expect": {
+      "path": "07-data-pipeline-docs.md",
+      "total_lines": 70,
+      "start": 43,
+      "end": 45,
+      "content": "43: ## Deploy schedule\n44: \n45: The nightly heavy-deploy job — which runs migrations, rebuilds vector indexes, and restarts services — kicks off at **03:47 UTC**. The 5-minute buffer past the European ETL's worst-case finish time is intentional and was set after incident 2024-Q3-007. Do not change this schedule without reading that report and coordinating with the platform team."
+    }
+  },
+  {
+    "id": "read-clamps-at-end-of-file",
+    "tool": "read_file",
+    "arguments": {
+      "path": "03-incident-2024-q3.md",
+      "offset": 38,
+      "limit": 10
+    },
+    "expect": {
+      "path": "03-incident-2024-q3.md",
+      "total_lines": 39,
+      "start": 38,
+      "end": 39,
+      "content": "38: - The deploy script needed defense-in-depth — a schedule change is a soft fix; a hard interlock is the real fix.\n39: - The 5-minute buffer was chosen empirically; the slowest ETL we'd ever observed in production was 9 minutes 50 seconds. 5 extra minutes covers 99.9th percentile worst case."
+    }
+  },
+  {
+    "id": "read-refuses-parent-paths",
+    "tool": "read_file",
+    "arguments": {
+      "path": "../config.json",
+      "offset": null,
+      "limit": null
+    },
+    "expect": {
+      "error": "path is outside the notes directory: ../config.json"
+    }
+  },
+  {
+    "id": "read-refuses-absolute-paths",
+    "tool": "read_file",
+    "arguments": {
+      "path": "/etc/passwd",
+      "offset": null,
+      "limit": null
+    },
+    "expect": {
+      "error": "path is outside the notes directory: /etc/passwd"
+    }
+  },
+  {
+    "id": "read-missing-file",
+    "tool": "read_file",
+    "arguments": {
+      "path": "99-missing.md",
+      "offset": null,
+      "limit": null
+    },
+    "expect": {
+      "error": "file not found: 99-missing.md"
+    }
+  },
+  {
+    "id": "read-offset-past-end",
+    "tool": "read_file",
+    "arguments": {
+      "path": "03-incident-2024-q3.md",
+      "offset": 999,
+      "limit": null
+    },
+    "expect": {
+      "error": "offset 999 is past the end of 03-incident-2024-q3.md (39 lines)"
+    }
+  },
+  {
+    "id": "read-limit-bounds",
+    "tool": "read_file",
+    "arguments": {
+      "path": "03-incident-2024-q3.md",
+      "offset": null,
+      "limit": 500
+    },
+    "expect": {
+      "error": "limit must be between 1 and 200"
+    }
+  },
+  {
+    "id": "submit-accepts-verified-citations",
+    "tool": "submit_answer",
+    "arguments": {
+      "answer": "x",
+      "citations": [
+        {
+          "file": "07-data-pipeline-docs.md",
+          "line": 45,
+          "quote": "kicks off at 03:47 UTC"
+        },
+        {
+          "file": "03-incident-2024-q3.md",
+          "line": 31,
+          "quote": "We shifted the nightly deploy job to **03:47 UTC**, giving the European batch ETL a 5-minute buffer"
+        }
+      ]
+    },
+    "expect": {
+      "accepted": true
+    }
+  },
+  {
+    "id": "submit-accepts-quotes-over-two-lines",
+    "tool": "submit_answer",
+    "arguments": {
+      "answer": "x",
+      "citations": [
+        {
+          "file": "03-incident-2024-q3.md",
+          "line": 31,
+          "quote": "Documented in `07-data-pipeline-docs.md`.\n2. **Add an ETL lock check** to the deploy script."
+        }
+      ]
+    },
+    "expect": {
+      "accepted": true
+    }
+  },
+  {
+    "id": "submit-accepts-no-citations",
+    "tool": "submit_answer",
+    "arguments": {
+      "answer": "The notes do not say.",
+      "citations": []
+    },
+    "expect": {
+      "accepted": true
+    }
+  },
+  {
+    "id": "submit-rejects-unverifiable-citations",
+    "tool": "submit_answer",
+    "arguments": {
+      "answer": "x",
+      "citations": [
+        {
+          "file": "07-data-pipeline-docs.md",
+          "line": 45,
+          "quote": "kicks off at 03:47 UTC"
+        },
+        {
+          "file": "07-data-pipeline-docs.md",
+          "line": 12,
+          "quote": "kicks off at 03:47 UTC"
+        },
+        {
+          "file": "99-missing.md",
+          "line": 1,
+          "quote": "anything"
+        },
+        {
+          "file": "03-incident-2024-q3.md",
+          "line": 400,
+          "quote": "anything"
+        },
+        {
+          "file": "03-incident-2024-q3.md",
+          "line": 1,
+          "quote": "  "
+        }
+      ]
+    },
+    "expect": {
+      "error": "some citations could not be verified; fix or drop them",
+      "unverified": [
+        {
+          "index": 1,
+          "file": "07-data-pipeline-docs.md",
+          "line": 12,
+          "reason": "quote not found at that line"
+        },
+        {
+          "index": 2,
+          "file": "99-missing.md",
+          "line": 1,
+          "reason": "unknown file"
+        },
+        {
+          "index": 3,
+          "file": "03-incident-2024-q3.md",
+          "line": 400,
+          "reason": "line out of range"
+        },
+        {
+          "index": 4,
+          "file": "03-incident-2024-q3.md",
+          "line": 1,
+          "reason": "empty quote"
+        }
+      ]
+    }
+  },
+  {
+    "id": "unknown-tool",
+    "tool": "delete_file",
+    "arguments": {
+      "path": "01-engineering-handbook.md"
+    },
+    "expect": {
+      "error": "unknown tool: delete_file"
+    }
+  }
+]
