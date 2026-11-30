@@ -1,0 +1,65 @@
+[
+  {
+    "id": "lists-both-tools",
+    "list_tools": [
+      "get_order_status",
+      "search_faq"
+    ]
+  },
+  {
+    "id": "order-found",
+    "call": {
+      "tool": "get_order_status",
+      "arguments": {
+        "order_id": "A-1001"
+      }
+    },
+    "expect": {
+      "order_id": "A-1001",
+      "status": "shipped",
+      "carrier": "DHL",
+      "eta": "2026-12-02"
+    }
+  },
+  {
+    "id": "order-not-found",
+    "call": {
+      "tool": "get_order_status",
+      "arguments": {
+        "order_id": "A-9999"
+      }
+    },
+    "expect": {
+      "error": "order not found: A-9999"
+    }
+  },
+  {
+    "id": "faq-finds-the-best-match",
+    "call": {
+      "tool": "search_faq",
+      "arguments": {
+        "query": "When will my refund arrive?"
+      }
+    },
+    "expect": {
+      "results": [
+        {
+          "question": "When will I get my refund?",
+          "answer": "Refunds are issued within 5 business days after we receive the returned item."
+        }
+      ]
+    }
+  },
+  {
+    "id": "faq-without-match",
+    "call": {
+      "tool": "search_faq",
+      "arguments": {
+        "query": "xyz"
+      }
+    },
+    "expect": {
+      "results": []
+    }
+  }
+]

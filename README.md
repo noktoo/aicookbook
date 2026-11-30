@@ -9,6 +9,7 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 ```text
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
 recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus tools.json / data/ where needed)
+recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -40,11 +41,16 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [06 · Recovery](recipes/building-blocks/06-recovery) | retry with backoff, degrade, fall back | ✅ | ✅ | ✅ | ✅ |
 | [07 · Feedback](recipes/building-blocks/07-feedback) | asynchronous human approval | ✅ | ✅ | ✅ | ✅ |
 
+| MCP | Shows | Python | TS | C# | Java |
+|-----|-------|:------:|:--:|:--:|:----:|
+| [Support server](recipes/mcp/support-server) | MCP server with two tools, idiomatic per SDK | ✅ | ✅ | ✅ | ✅ |
+| [Agent](recipes/mcp/agent) | discovers MCP tools and bridges them into the tool loop; works with any language's server | ✅ | ✅ | ✅ | ✅ |
+
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
 
-Planned next, from the original repo: `mcp/crash-course`, `knowledge/agentic-rag`.
+Planned next, from the original repo: `knowledge/agentic-rag`.
 
 ## Providers
 
@@ -91,7 +97,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 

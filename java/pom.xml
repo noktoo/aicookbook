@@ -13,6 +13,7 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <anthropic.version>3.14.0</anthropic.version>
     <openai.version>4.114.0</openai.version>
+    <mcp.version>2.2.0</mcp.version>
   </properties>
 
   <dependencies>
@@ -26,6 +27,13 @@
       <groupId>com.openai</groupId>
       <artifactId>openai-java</artifactId>
       <version>${openai.version}</version>
+    </dependency>
+
+    <!-- Official MCP Java SDK (brings its own JSON mapper module) -->
+    <dependency>
+      <groupId>io.modelcontextprotocol.sdk</groupId>
+      <artifactId>mcp</artifactId>
+      <version>${mcp.version}</version>
     </dependency>
 
     <dependency>
@@ -42,6 +50,10 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.6.1</version>
+        <configuration>
+          <!-- Put the full classpath on java.class.path, so tests can start the MCP server as a stdio subprocess -->
+          <useManifestOnlyJar>false</useManifestOnlyJar>
+        </configuration>
       </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>

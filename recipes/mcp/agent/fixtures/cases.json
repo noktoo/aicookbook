@@ -1,0 +1,137 @@
+[
+  {
+    "id": "discovers-tools-and-calls-the-server",
+    "input": {
+      "question": "Where is my order A-1001?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": "Your order A-1001 has shipped with DHL.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "steps": 2,
+      "answer": "Your order A-1001 has shipped with DHL.",
+      "tools": [
+        "get_order_status",
+        "search_faq"
+      ],
+      "tool_calls": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "status": "shipped"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "uses-two-tools-in-one-turn",
+    "input": {
+      "question": "Where is A-1002 and how do refunds work?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "get_order_status",
+              "arguments": {
+                "order_id": "A-1002"
+              }
+            },
+            {
+              "id": "call_2",
+              "name": "search_faq",
+              "arguments": {
+                "query": "refund"
+              }
+            }
+          ]
+        },
+        {
+          "text": "A-1002 is being processed; refunds take up to 5 business days.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "steps": 2,
+      "tool_calls": [
+        {
+          "name": "get_order_status",
+          "result": {
+            "status": "processing"
+          }
+        },
+        {
+          "name": "search_faq",
+          "result": {
+            "results": [
+              {
+                "question": "When will I get my refund?"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "unknown-tool-is-reported-to-the-model",
+    "input": {
+      "question": "Cancel my order"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "cancel_order",
+              "arguments": {
+                "order_id": "A-1001"
+              }
+            }
+          ]
+        },
+        {
+          "text": "I'm sorry, I can't cancel orders.",
+          "tool_calls": []
+        }
+      ]
+    },
+    "expect": {
+      "status": "answered",
+      "tool_calls": [
+        {
+          "name": "cancel_order",
+          "result": {
+            "error": "unknown tool: cancel_order"
+          }
+        }
+      ]
+    }
+  }
+]

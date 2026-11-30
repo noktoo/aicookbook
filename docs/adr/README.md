@@ -12,5 +12,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0006](0006-link-official-cookbooks.md) | Link official cookbooks instead of copying them | Accepted |
 | [0007](0007-evals-as-recipes.md) | Quality is measured with golden-set evals that are themselves recipes | Accepted |
 | [0008](0008-provider-neutral-chat-and-tools.md) | A provider-neutral message and tool format for multi-turn chat | Accepted |
+| [0009](0009-mcp-with-official-sdks.md) | MCP with the official SDKs, idiomatic servers, stdio as the common transport | Accepted |
 
 Template: [template.md](template.md)

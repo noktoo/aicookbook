@@ -3,10 +3,17 @@
 //   dotnet run --project src/Cookbook -- 02-routing '{"user_input": "Move my 1:1 to Friday"}'
 //   LLM_PROVIDER=openai dotnet run --project src/Cookbook -- 03-parallelization
 //   dotnet run --project src/Cookbook -- eval-routing-accuracy        # runs the golden set
+//   dotnet run --project src/Cookbook -- mcp-server                   # MCP support server over stdio
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cookbook;
 using Cookbook.Workflows;
+
+if (args is ["mcp-server", ..])
+{
+    await Cookbook.Mcp.SupportServer.RunStdioAsync(args[1..]);
+    return 0;
+}
 
 if (args.Length == 0 || !Registry.Workflows.TryGetValue(args[0], out var workflow))
 {

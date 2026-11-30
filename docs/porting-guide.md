@@ -58,7 +58,7 @@ Why not a framework (LangChain, Semantic Kernel, Spring AI …)? The cookbook sh
 - Signature: `run(llm, input) -> result`, with `input` and `result` exactly as described in the recipe's README.
 - JSON field names stay `snake_case` in every language, so results can be compared across languages and the HTTP contract stays the same. Use attributes or naming strategies (`[JsonPropertyName]`, Jackson `SNAKE_CASE`) instead of renaming.
 - No global client and no state carried between runs.
-- Each language has one registry that maps a recipe **id** to its `run` function. Ids are the folder names: `01-prompt-chaining` for `recipes/workflows/01-prompt-chaining`, `eval-<name>` for `recipes/evals/<name>` and `bb-<folder>` for `recipes/building-blocks/<folder>` (helper `recipePath(id)`). CLI, server and tests all go through this registry.
+- Each language has one registry that maps a recipe **id** to its `run` function. Ids are the folder names: `01-prompt-chaining` for `recipes/workflows/01-prompt-chaining`, `eval-<name>` for `recipes/evals/<name>` `bb-<folder>` for `recipes/building-blocks/<folder>` and `mcp-<folder>` for `recipes/mcp/<folder>` (helper `recipePath(id)`). CLI, server and tests all go through this registry.
 - Log every step (start, schema name, decision) through the language's standard logger.
 
 ## 4. Tests
@@ -81,3 +81,11 @@ POST /api/recipes/{id}/run   body: input  -> 200 result | 400 { "error": "..." }
 ```
 
 Today the TypeScript server implements it (`typescript/src/server.ts`).
+
+## 6. MCP
+
+- Use the **official MCP SDK** of each language and define server tools the SDK's idiomatic way. Names, descriptions, parameters and JSON results must match `recipes/mcp/support-server/README.md`.
+- Tool results are **one text content block containing JSON**.
+- Every agent connects to `MCP_SERVER_COMMAND` over stdio when it is set, so any language's agent can use any language's server. Otherwise it uses its own server: in-process where the SDK supports it (Python `Client(server)`, TypeScript `InMemoryTransport`, C# streams over pipes), as a stdio subprocess otherwise (Java).
+- CI runs a cross-language interop job (Python agent ↔ TypeScript server).
+
