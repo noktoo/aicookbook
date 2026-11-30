@@ -48,3 +48,12 @@ Idiomatic concurrency per language: `ThreadPoolExecutor` (Python, sync SDK clien
 
 - An LLM-based injection check is **one** layer, not a security boundary. Keep least-privilege tools and output validation on top of it.
 - A common variant runs the guardrails at the same time as the actual work and throws the result away if a check fails.
+
+## See also (official implementations)
+
+- Python, Anthropic: [basic_workflows.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/basic_workflows.ipynb)
+- Java, Spring AI: [agentic-patterns/parallelization-workflow](https://github.com/spring-projects/spring-ai-examples/tree/main/agentic-patterns/parallelization-workflow)
+- TypeScript, AI SDK: [Workflow patterns](https://ai-sdk.dev/docs/agents/workflows) · Cloudflare: [Agentic patterns](https://developers.cloudflare.com/agents/concepts/agentic-patterns/)
+- C#: [Microsoft Agent Framework workflows](https://learn.microsoft.com/agent-framework/)
+
+More in [docs/official-cookbooks.md](../../../docs/official-cookbooks.md).

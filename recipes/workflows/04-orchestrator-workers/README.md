@@ -49,3 +49,12 @@ Workers run one after another on purpose: each section sees the ones before it. 
 - The original worker prompt never used `target_length` or `previous_sections`, even though the code passed them in. Both are now in the template.
 - Sections are a list rather than a dict, so two sections of the same type don't overwrite each other.
 - No state carries over between runs: each run starts with an empty section list. In the original, the orchestrator object kept sections from earlier runs.
+
+## See also (official implementations)
+
+- Python, Anthropic: [orchestrator_workers.ipynb](https://github.com/anthropics/claude-cookbooks/blob/main/patterns/agents/orchestrator_workers.ipynb)
+- Java, Spring AI: [agentic-patterns/orchestrator-workers](https://github.com/spring-projects/spring-ai-examples/tree/main/agentic-patterns/orchestrator-workers)
+- TypeScript, AI SDK: [Workflow patterns](https://ai-sdk.dev/docs/agents/workflows) · Cloudflare: [Agentic patterns](https://developers.cloudflare.com/agents/concepts/agentic-patterns/)
+- C#: [Microsoft Agent Framework workflows](https://learn.microsoft.com/agent-framework/)
+
+More in [docs/official-cookbooks.md](../../../docs/official-cookbooks.md).
