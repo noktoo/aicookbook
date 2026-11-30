@@ -17,6 +17,7 @@ public static class Registry
             ["02-routing"] = Wrap<RoutingInput, RoutingResult>(Routing.RunAsync),
             ["03-parallelization"] = Wrap<ParallelizationInput, ParallelizationResult>(Parallelization.RunAsync),
             ["04-orchestrator-workers"] = Wrap<OrchestratorInput, OrchestratorResult>(OrchestratorWorkers.RunAsync),
+            ["05-evaluator-optimizer"] = Wrap<EvaluatorOptimizerInput, EvaluatorOptimizerResult>(EvaluatorOptimizer.RunAsync),
             ["eval-routing-accuracy"] = Wrap<Evals.EvalInput, Evals.EvalResult>(Evals.RoutingAccuracy.RunAsync),
         };
 

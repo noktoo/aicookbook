@@ -19,7 +19,7 @@ Quick checklist:
 | Clearly separate input categories | Routing (02) |
 | Independent checks or views of the same input | Parallelization (03) |
 | Subtasks only known at runtime | Orchestrator–workers (04) |
-| Output quality can be judged and improved iteratively | Evaluator–optimizer (planned) |
+| Output quality can be judged and improved iteratively | Evaluator–optimizer (05) |
 | Open-ended tasks, tool use with unknown step count | An agent (tool loop), only once workflows are not enough |
 
 Rule of thumb: use the simplest pattern that solves the task. Every extra LLM call adds latency, cost and a new failure point. Workflows are easier to test and to reason about than autonomous agents.
