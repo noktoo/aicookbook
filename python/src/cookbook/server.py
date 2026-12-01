@@ -7,15 +7,20 @@
 uv run cookbook-server                  # PORT (default 3000), provider from LLM_PROVIDER as in the CLI
 LLM_PROVIDER=mock uv run cookbook-server  # demo mode without keys: every recipe replays its first fixture's mock
 API keys stay on the server; the browser never talks to an LLM provider directly.
+Optional hardening: API_TOKEN (Bearer token required) and RATE_LIMIT_PER_MINUTE (POSTs per client address).
 """
 
 from __future__ import annotations
 
 import contextlib
+import hmac
 import json
 import logging
+import math
 import os
 import re
+import threading
+import time
 from collections.abc import Callable, Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -78,7 +83,40 @@ class BadRequest(Exception):
     pass
 
 
-def make_handler(llm_factory: LlmFactory = default_factory) -> type[BaseHTTPRequestHandler]:
+class Guard:
+    """API_TOKEN and RATE_LIMIT_PER_MINUTE (0 = off): a fixed one-minute window per client address, POSTs only."""
+
+    def __init__(
+        self,
+        token: str | None = None,
+        per_minute: int | None = None,
+        now: Callable[[], float] = time.time,
+    ) -> None:
+        self.token = token if token is not None else (os.environ.get("API_TOKEN") or None)
+        self.per_minute = per_minute if per_minute is not None else int(os.environ.get("RATE_LIMIT_PER_MINUTE") or 0)
+        self.now = now
+        self._windows: dict[str, tuple[int, int]] = {}
+        self._lock = threading.Lock()
+
+    def check(self, method: str, authorization: str | None, client: str) -> tuple[int, str, dict[str, str]] | None:
+        if self.token and not hmac.compare_digest((authorization or "").encode(), f"Bearer {self.token}".encode()):
+            return 401, "unauthorized", {"www-authenticate": "Bearer"}
+        if self.per_minute > 0 and method == "POST":
+            seconds = self.now()
+            minute = int(seconds // 60)
+            with self._lock:
+                window_minute, count = self._windows.get(client, (minute, 0))
+                count = count + 1 if window_minute == minute else 1
+                self._windows[client] = (minute, count)
+            if count > self.per_minute:
+                retry_after = max(1, math.ceil((minute + 1) * 60 - seconds))
+                return 429, "rate limit exceeded", {"retry-after": str(retry_after)}
+        return None
+
+
+def make_handler(llm_factory: LlmFactory = default_factory, guard: Guard | None = None) -> type[BaseHTTPRequestHandler]:
+    guard = guard or Guard()
+
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
@@ -107,13 +145,34 @@ def make_handler(llm_factory: LlmFactory = default_factory) -> type[BaseHTTPRequ
                 raise BadRequest("body must be a JSON object")
             return parsed
 
+        def _denied(self) -> bool:
+            assert guard is not None
+            denied = guard.check(self.command, self.headers.get("authorization"), self.client_address[0])
+            if not denied:
+                return False
+            status, error, headers = denied
+            payload = _json({"error": error})
+            self.send_response(status)
+            self.send_header("content-type", "application/json; charset=utf-8")
+            self.send_header("content-length", str(len(payload)))
+            for name, value in headers.items():
+                self.send_header(name, value)
+            self.close_connection = True  # the request body was not read
+            self.end_headers()
+            self.wfile.write(payload)
+            return True
+
         def do_GET(self) -> None:
+            if self._denied():
+                return
             if self.path.split("?")[0] == "/api/recipes":
                 self._send(200, list_recipes())
             else:
                 self._send(404, {"error": "not found"})
 
         def do_POST(self) -> None:
+            if self._denied():
+                return
             path = self.path.split("?")[0]
             try:
                 if m := RUN.match(path):
@@ -186,8 +245,10 @@ def make_handler(llm_factory: LlmFactory = default_factory) -> type[BaseHTTPRequ
     return Handler
 
 
-def create_server(port: int = 0, host: str = "127.0.0.1", llm_factory: LlmFactory = default_factory) -> ThreadingHTTPServer:
-    return ThreadingHTTPServer((host, port), make_handler(llm_factory))
+def create_server(
+    port: int = 0, host: str = "127.0.0.1", llm_factory: LlmFactory = default_factory, guard: Guard | None = None
+) -> ThreadingHTTPServer:
+    return ThreadingHTTPServer((host, port), make_handler(llm_factory, guard))
 
 
 def main() -> None:

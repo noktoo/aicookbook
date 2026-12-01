@@ -108,6 +108,13 @@ Rules every server follows: JSON bodies are compact UTF-8 (no HTML escaping) wit
 
 All listen on `PORT` (default 3000), so the Angular dev proxy works with any of them.
 
+**Optional hardening** (both off by default, same in every server):
+
+- `API_TOKEN`: every request must carry `Authorization: Bearer <API_TOKEN>` (compared in constant time), else `401 { "error": "unauthorized" }` with `WWW-Authenticate: Bearer`.
+- `RATE_LIMIT_PER_MINUTE`: POSTs (the calls that cost money) per client address in a fixed one-minute window; above the limit `429 { "error": "rate limit exceeded" }` with `Retry-After` in seconds until the window resets. C# uses ASP.NET Core's rate limiter, the others a small in-process counter.
+
+Both are a floor, not an identity layer: in production put the server behind your gateway (OIDC, per-user quotas, TLS) and keep these as a second line. For the Angular dev server with a token, add `"headers": { "Authorization": "Bearer …" }` to `proxy.conf.json` locally; never ship the token to the browser.
+
 ## 6. MCP
 
 - Use the **official MCP SDK** of each language and define server tools the SDK's idiomatic way. Names, descriptions, parameters and JSON results must match `recipes/mcp/support-server/README.md`.

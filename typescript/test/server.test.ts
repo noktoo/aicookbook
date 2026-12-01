@@ -82,3 +82,40 @@ describe("SSE streaming", () => {
     failing.close();
   });
 });
+
+describe("hardening", () => {
+  async function start(options: Parameters<typeof createApp>[1]) {
+    const app = createApp(() => new MockClient(fixture.mock), options);
+    await new Promise<void>((resolve) => app.listen(0, "127.0.0.1", resolve));
+    return { url: `http://127.0.0.1:${(app.address() as AddressInfo).port}/api/recipes`, close: () => app.close() };
+  }
+
+  it("requires the bearer token when API_TOKEN is set", async () => {
+    const api = await start({ token: "s3cret" });
+    try {
+      const denied = await fetch(api.url);
+      expect(denied.status).toBe(401);
+      expect(denied.headers.get("www-authenticate")).toBe("Bearer");
+      expect((await fetch(api.url, { headers: { authorization: "Bearer wrong!" } })).status).toBe(401);
+      expect((await fetch(api.url, { headers: { authorization: "Bearer s3cret" } })).status).toBe(200);
+    } finally {
+      api.close();
+    }
+  });
+
+  it("limits POSTs per client and minute, GETs stay free", async () => {
+    const api = await start({ perMinute: 2, now: () => 90_000 }); // 30 s into minute 1
+    try {
+      const run = () =>
+        fetch(`${api.url}/03-parallelization/run`, { method: "POST", body: JSON.stringify(fixture.input) });
+      expect((await run()).status).toBe(200);
+      expect((await run()).status).toBe(200);
+      const limited = await run();
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get("retry-after")).toBe("30");
+      expect((await fetch(api.url)).status).toBe(200);
+    } finally {
+      api.close();
+    }
+  });
+});

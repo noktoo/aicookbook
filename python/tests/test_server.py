@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 from cookbook.assets import Recipe
 from cookbook.llm import LlmClient, MockClient
-from cookbook.server import create_server
+from cookbook.server import Guard, create_server
 
 
 @contextmanager
@@ -65,3 +65,40 @@ def test_streams_deltas_then_done() -> None:
 def test_provider_error_before_the_first_delta_is_a_502() -> None:
     with serve(lambda _: MockClient({"stream": [{"$error": "overloaded"}]})) as url:
         assert call(f"{url}/bb-08-streaming/stream", b'{"prompt": "hi"}')[0] == 502
+
+
+def call_with(url: str, body: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[int, dict[str, str]]:
+    req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET", headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, dict(r.headers)
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers)
+
+
+@contextmanager
+def serve_guarded(guard: Guard) -> Iterator[str]:
+    server = create_server(0, llm_factory=fixture_client, guard=guard)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}/api/recipes"
+    finally:
+        server.shutdown()
+
+
+def test_requires_the_bearer_token_when_api_token_is_set() -> None:
+    with serve_guarded(Guard(token="s3cret", per_minute=0)) as url:
+        status, headers = call_with(url)
+        assert status == 401 and headers["www-authenticate"] == "Bearer"
+        assert call_with(url, headers={"authorization": "Bearer wrong!"})[0] == 401
+        assert call_with(url, headers={"authorization": "Bearer s3cret"})[0] == 200
+
+
+def test_limits_posts_per_client_and_minute() -> None:
+    body = json.dumps(Recipe("workflows/03-parallelization").cases()[0]["input"]).encode()
+    with serve_guarded(Guard(token="", per_minute=2, now=lambda: 90.0)) as url:  # 30 s into minute 1
+        assert call_with(f"{url}/03-parallelization/run", body)[0] == 200
+        assert call_with(f"{url}/03-parallelization/run", body)[0] == 200
+        status, headers = call_with(f"{url}/03-parallelization/run", body)
+        assert status == 429 and headers["retry-after"] == "30"
+        assert call_with(url)[0] == 200

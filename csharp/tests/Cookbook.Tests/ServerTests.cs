@@ -11,9 +11,9 @@ using Xunit;
 
 public class ServerTests
 {
-    private static async Task<(WebApplication App, HttpClient Http)> StartAsync(Func<string, ILlmClient> factory)
+    private static async Task<(WebApplication App, HttpClient Http)> StartAsync(Func<string, ILlmClient> factory, ServerOptions? options = null)
     {
-        var app = Server.Build(factory, "http://127.0.0.1:0");
+        var app = Server.Build(factory, "http://127.0.0.1:0", options ?? new ServerOptions());
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.First();
         return (app, new HttpClient { BaseAddress = new Uri(address) });
@@ -65,6 +65,36 @@ public class ServerTests
         {
             var response = await http.PostAsync("/api/recipes/bb-08-streaming/stream", Body("""{"prompt": "hi"}"""));
             Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task RequiresTheBearerTokenWhenApiTokenIsSet()
+    {
+        var (app, http) = await StartAsync(_ => new MockLlmClient([]), new ServerOptions(Token: "s3cret"));
+        await using (app)
+        {
+            var denied = await http.GetAsync("/api/recipes");
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+            Assert.Equal("Bearer", denied.Headers.WwwAuthenticate.ToString());
+            http.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "s3cret");
+            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/recipes")).StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task LimitsPostsPerClientAndMinute()
+    {
+        var parallelization = new Recipe("workflows/03-parallelization").Cases()[0];
+        var (app, http) = await StartAsync(_ => new MockLlmClient((JsonObject)parallelization.Mock.DeepClone()), new ServerOptions(PerMinute: 2));
+        await using (app)
+        {
+            HttpResponseMessage last = null!;
+            for (var i = 0; i < 3; i++)
+                last = await http.PostAsync("/api/recipes/03-parallelization/run", Body(parallelization.Input.ToJsonString()));
+            Assert.Equal((HttpStatusCode)429, last.StatusCode);
+            Assert.True(last.Headers.RetryAfter is not null);
+            Assert.Equal(HttpStatusCode.OK, (await http.GetAsync("/api/recipes")).StatusCode);
         }
     }
 }

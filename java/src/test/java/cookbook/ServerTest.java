@@ -93,4 +93,52 @@ class ServerTest {
             server.stop(0);
         }
     }
+
+    @Test
+    void requiresTheBearerTokenWhenApiTokenIsSet() throws Exception {
+        HttpServer server =
+                Server.create(
+                        "127.0.0.1",
+                        0,
+                        id -> new MockLlmClient(Recipe.JSON.createObjectNode()),
+                        new Server.Guard("s3cret", 0, System::currentTimeMillis));
+        try {
+            String url = start(server);
+            HttpResponse<String> denied = call(url, null);
+            assertEquals(401, denied.statusCode());
+            assertEquals("Bearer", denied.headers().firstValue("www-authenticate").orElse(""));
+            HttpResponse<String> allowed =
+                    HTTP.send(
+                            HttpRequest.newBuilder(URI.create(url))
+                                    .header("authorization", "Bearer s3cret")
+                                    .build(),
+                            HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, allowed.statusCode());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void limitsPostsPerClientAndMinute() throws Exception {
+        Recipe.FixtureCase c = new Recipe("workflows/03-parallelization").cases().get(0);
+        HttpServer server =
+                Server.create(
+                        "127.0.0.1",
+                        0,
+                        id -> new MockLlmClient(c.mock().deepCopy()),
+                        new Server.Guard(null, 2, () -> 90_000L)); // 30 s into minute 1
+        try {
+            String url = start(server);
+            String body = Recipe.JSON.writeValueAsString(c.input());
+            assertEquals(200, call(url + "/03-parallelization/run", body).statusCode());
+            assertEquals(200, call(url + "/03-parallelization/run", body).statusCode());
+            HttpResponse<String> limited = call(url + "/03-parallelization/run", body);
+            assertEquals(429, limited.statusCode());
+            assertEquals("30", limited.headers().firstValue("retry-after").orElse(""));
+            assertEquals(200, call(url, null).statusCode());
+        } finally {
+            server.stop(0);
+        }
+    }
 }

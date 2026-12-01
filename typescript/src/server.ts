@@ -4,6 +4,8 @@
 //   POST /api/recipes/{id}/stream body: input JSON -> text/event-stream: "delta" {text}*, then "done" {result} or "error" {error}
 // API keys stay on the server; the browser never talks to an LLM provider directly.
 // LLM_PROVIDER=mock is a demo mode without keys: every recipe replays the mock of its first fixture.
+// Optional hardening: API_TOKEN (Bearer token required) and RATE_LIMIT_PER_MINUTE (POSTs per client address).
+import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -78,11 +80,62 @@ async function readJson(req: IncomingMessage): Promise<Json> {
   return parsed as Json;
 }
 
+export interface GuardOptions {
+  token?: string;
+  perMinute?: number;
+  now?: () => number;
+}
+
+interface Denied {
+  status: number;
+  error: string;
+  headers: Record<string, string>;
+}
+
+/** API_TOKEN and RATE_LIMIT_PER_MINUTE (0 = off): a fixed one-minute window per client address, POSTs only. */
+export function makeGuard({
+  token = process.env.API_TOKEN || undefined,
+  perMinute = Number(process.env.RATE_LIMIT_PER_MINUTE ?? 0),
+  now = Date.now,
+}: GuardOptions = {}) {
+  const windows = new Map<string, { minute: number; count: number }>();
+  const expected = token ? Buffer.from(`Bearer ${token}`) : null;
+  return (req: IncomingMessage): Denied | null => {
+    if (expected) {
+      const given = Buffer.from(req.headers.authorization ?? "");
+      if (given.length !== expected.length || !timingSafeEqual(given, expected)) {
+        return { status: 401, error: "unauthorized", headers: { "www-authenticate": "Bearer" } };
+      }
+    }
+    if (perMinute > 0 && req.method === "POST") {
+      const ms = now();
+      const minute = Math.floor(ms / 60_000);
+      const key = req.socket.remoteAddress ?? "?";
+      const entry = windows.get(key);
+      const current = entry && entry.minute === minute ? entry : { minute, count: 0 };
+      current.count++;
+      windows.set(key, current);
+      if (current.count > perMinute) {
+        const retryAfter = Math.max(1, Math.ceil((minute + 1) * 60 - ms / 1000));
+        return { status: 429, error: "rate limit exceeded", headers: { "retry-after": String(retryAfter) } };
+      }
+    }
+    return null;
+  };
+}
+
 export function createApp(
   llmFactory: (id: string) => LlmClient = (id) => (demoMode() ? demoClient(id) : createClient()),
+  guardOptions: GuardOptions = {},
 ) {
+  const guard = makeGuard(guardOptions);
   return createServer(async (req, res) => {
     try {
+      const denied = guard(req);
+      if (denied) {
+        res.writeHead(denied.status, { "content-type": "application/json; charset=utf-8", ...denied.headers });
+        return res.end(JSON.stringify({ error: denied.error }));
+      }
       const url = new URL(req.url ?? "/", "http://localhost");
       if (req.method === "GET" && url.pathname === "/api/recipes") return send(res, 200, listRecipes());
 

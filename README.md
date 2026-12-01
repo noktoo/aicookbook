@@ -115,6 +115,7 @@ cd typescript && npm ci && npm test
 npm run cookbook -- 02-routing '{"user_input": "Move the team meeting to Friday 3pm"}'
 npm run serve                                      # HTTP API on :3000 (any language: see porting guide §5)
 LLM_PROVIDER=mock npm run serve                    # demo mode: recipes replay their fixtures, no API keys
+API_TOKEN=… RATE_LIMIT_PER_MINUTE=30 npm run serve  # optional bearer token and rate limit (all servers)
 
 # Angular (with the TS server running)
 cd angular && npm ci && npm start                  # http://localhost:4200, proxies /api to :3000
@@ -171,6 +172,10 @@ For the official example collections per language (Anthropic, OpenAI, Spring AI,
 | Model IDs and provider APIs | A monthly live smoke test (`.github/workflows/live-smoke.yml`). Needs `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` as repo secrets and is skipped without them. |
 | Ollama API | A weekly run against a real local model (`.github/workflows/ollama-smoke.yml`, `qwen3:1.7b` on the CI runner, no secrets). |
 | New official sources | A quarterly review updates `docs/official-cookbooks.md`. |
+
+## Changes
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
