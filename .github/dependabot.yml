@@ -28,6 +28,10 @@ updates:
   - package-ecosystem: nuget
     directories: ["/csharp/src/Cookbook", "/csharp/tests/Cookbook.Tests"]
     schedule: { interval: weekly, day: monday }
+    ignore:
+      # Microsoft.Extensions.* majors follow the .NET runtime major (net10.0). Bump them together with TargetFramework.
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
     groups:
       dotnet: { patterns: ["*"] }
 
