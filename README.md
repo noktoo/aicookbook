@@ -59,13 +59,24 @@ Everything from the original repo's patterns, building blocks, MCP and `knowledg
 
 ## Providers
 
-Each language has one small `LlmClient` abstraction (`completeJson` for structured output, `chat` for conversations and tool use) with three implementations:
+Each language has one small `LlmClient` abstraction (`completeJson` for structured output, `chat` for conversations and tool use) with four implementations:
 
 - **Anthropic**: Messages API with native structured outputs (`output_config.format`)
 - **OpenAI**: Responses API with a strict JSON schema
+- **Ollama**: local models through the native `/api/chat` (JSON schema in `format`, function tools), plain HTTP without an SDK
 - **Mock**: replays fixture responses, used by all tests (no API key needed)
 
-Choose with `LLM_PROVIDER=anthropic|openai`, optionally `LLM_MODEL=...`. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (see `.env.example`).
+Choose with `LLM_PROVIDER=anthropic|openai|ollama`, optionally `LLM_MODEL=...`. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (see `.env.example`).
+
+### Running locally with Ollama
+
+```bash
+ollama pull qwen3:8b                               # default model: tool calling + structured output, ~5 GB
+export LLM_PROVIDER=ollama                         # OLLAMA_HOST defaults to http://localhost:11434
+cd python && uv run cookbook bb-03-tools
+```
+
+Any Ollama model with tool and JSON schema support works via `LLM_MODEL`. Small models follow the schemas (Ollama enforces them) but make weaker decisions; run the [routing eval](recipes/evals/routing-accuracy) to compare.
 
 ## Quick start
 
@@ -102,7 +113,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 
@@ -117,6 +128,7 @@ For the official example collections per language (Anthropic, OpenAI, Spring AI,
 | SDK and tool versions | Dependabot opens weekly grouped PRs (`.github/dependabot.yml`). CI tests them against the fixtures. |
 | Links to official sources | A weekly link check opens an issue on dead links (`.github/workflows/links.yml`). |
 | Model IDs and provider APIs | A monthly live smoke test (`.github/workflows/live-smoke.yml`). Needs `ANTHROPIC_API_KEY` / `OPENAI_API_KEY` as repo secrets and is skipped without them. |
+| Ollama API | A weekly run against a real local model (`.github/workflows/ollama-smoke.yml`, `qwen3:1.7b` on the CI runner, no secrets). |
 | New official sources | A quarterly review updates `docs/official-cookbooks.md`. |
 
 ## Status

@@ -41,15 +41,18 @@ Tool    = { name, description, input_schema }      // shared as tools.json in th
 |----------|----------------|--------|
 | `anthropic` | Messages API, `output_config.format = { type: "json_schema", schema }`, first text block parsed as JSON | Messages API with `tools[{ name, description, input_schema }]`. Assistant tool calls become `tool_use` blocks. **Consecutive** tool messages are merged into **one** user message of `tool_result` blocks. `tool_use` blocks in the response become `tool_calls` |
 | `openai` | Responses API, `instructions = system`, `input = user`, `text.format = { type: "json_schema", name, schema, strict: true }`, parse `output_text` | Responses API with `tools[{ type: "function", name, description, parameters, strict: true }]`. Tool calls become `function_call` items (`call_id`, arguments as a JSON string), tool messages become `function_call_output` items. `function_call` output items become `tool_calls` |
+| `ollama` | Native `POST {host}/api/chat`, plain HTTP (no SDK), `stream: false`. `messages = [{ role: "system", content: system }, { role: "user", content: user }]`, `format = schema`, parse `message.content` | Same endpoint with `tools[{ type: "function", function: { name, description, parameters } }]`. Assistant tool calls become `tool_calls[{ function: { name, arguments (object) } }]` (content `""` if null); tool messages become `{ role: "tool", content, tool_name }`, the name taken from the matching call of the preceding assistant message. Ollama's tool calls have no id: the adapter assigns `ollama_call_<n>` (counter per client instance). Arguments that arrive as a string are parsed |
 | `mock` (tests only, built from a fixture) | Returns `mock[schemaName]` | Returns `mock["chat"]` |
 
 Mock rules: an array is replayed item by item. It fails loudly on unknown keys or when the items run out. An item `{ "$error": "<code>" }` raises `LlmError(code)`. `overloaded`, `rate_limited` and `timeout` are **retryable**, every other code is permanent.
 
 `LlmError` carries `code` and `retryable`. Adapters raise it for `stop_reason` `max_tokens` / `refusal` and for empty outputs. SDK exceptions for network and HTTP errors pass through, because the SDKs already retry those.
 
-The factory reads `LLM_PROVIDER` (`anthropic` \| `openai`), `LLM_MODEL` (optional) and the provider SDK's usual key variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`).
+The Ollama adapter has no SDK, so it maps errors itself: connection refused → `unreachable` (message names the host and `ollama serve`), timeout (5 min, local models can be slow) → `timeout` (retryable), HTTP 404 → `model_not_found` (message suggests `ollama pull <model>`), 429 → `rate_limited` (retryable), 5xx → `overloaded` (retryable), other status → `http_<status>`, `done_reason: "length"` → `max_tokens`, empty or non-JSON content in `completeJson` → `llm_error`.
 
-Default models: `claude-sonnet-5-5` and `gpt-5.4-mini`. Override them with `LLM_MODEL`.
+The factory reads `LLM_PROVIDER` (`anthropic` \| `openai` \| `ollama`), `LLM_MODEL` (optional) and the provider SDK's usual key variable (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`). Ollama reads `OLLAMA_HOST` (default `http://localhost:11434`; `http://` is added when the scheme is missing), `OLLAMA_API_KEY` (optional, sent as `Bearer` for ollama.com) and `OLLAMA_THINK` (optional: `true`, `false` or a model-defined level, sent as `think`; unset = model default).
+
+Default models: `claude-sonnet-5-5`, `gpt-5.4-mini` and `qwen3:8b`. Override them with `LLM_MODEL`.
 
 Why not a framework (LangChain, Semantic Kernel, Spring AI …)? The cookbook shows the patterns with **official SDKs and plain code**. Frameworks are a valid choice in production, but they hide what these recipes are meant to show ([ADR 0002](adr/0002-official-sdks-over-frameworks.md)).
 

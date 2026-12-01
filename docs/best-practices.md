@@ -73,6 +73,7 @@ Use the **OWASP Top 10 for LLM Applications (2025)** as your checklist. Prompt i
 
 - **Data residency differs by provider and channel. Check it per project:**
   - **Anthropic (Claude API)**: `inference_geo` controls where inference runs (per request or as a workspace default). `"us"` costs 1.1× standard pricing, while `"global"` is standard. Workspace geo, which controls where data is stored, can only be set when the workspace is created, and `"us"` is currently the only option. On Amazon Bedrock and Google Cloud, the region comes from the endpoint or inference profile instead. For EU-only processing, these cloud channels are the usual route.
+  - **Local models (Ollama)**: data stays on your own hardware, with no external processor and no DPA. You pay with hardware, operations and a quality gap to the frontier models, so check per use case with the evals whether a local model is good enough. Ollama's cloud models (`ollama.com`) are an external service again.
   - **OpenAI**: data residency is configured **per project**. EU residency can only be chosen when creating a new project. Region endpoints (`eu.api.openai.com` etc.) are charged a 10% uplift for eligible models released on or after 5 March 2026. Requests in such projects are handled in-region with zero data retention.
 - **Retention and training**: clarify zero data retention (ZDR) eligibility and contractual terms (DPA, sub-processors). By default, OpenAI does not train on API data.
 - **Data minimisation**: send only what a step needs. Pseudonymise identifiers before the call where possible.
@@ -81,6 +82,7 @@ Use the **OWASP Top 10 for LLM Applications (2025)** as your checklist. Prompt i
 ## Sources
 
 - Anthropic: [Prompt caching](https://platform.claude.com/docs/en/build-with-claude/prompt-caching), [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency), [Errors](https://docs.claude.com/en/api/errors), [Rate limits](https://docs.anthropic.com/en/api/rate-limits)
+- Ollama: [API: chat](https://docs.ollama.com/api/chat), [Structured outputs](https://docs.ollama.com/capabilities/structured-outputs), [Tool calling](https://docs.ollama.com/capabilities/tool-calling)
 - OpenAI: [Data residency guide](https://developers.openai.com/api/docs/guides/data-residency), [Data residency in Europe](https://openai.com/index/introducing-data-residency-in-europe/)
 - OpenTelemetry: [GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/), [semantic-conventions-genai](https://github.com/open-telemetry/semantic-conventions-genai)
 - OWASP: [Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/)

@@ -1,0 +1,67 @@
+name: ollama-smoke
+
+# Weekly run against a real local model: catches Ollama API changes and checks that
+# structured output and tool calling work end to end. No API keys, no cost.
+# A small model keeps the CPU runner fast enough; it shows that the wiring works, not answer quality.
+on:
+  schedule:
+    - cron: "37 5 * * 1" # Mondays, 05:37 UTC
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Ollama model to pull and use
+        default: qwen3:1.7b
+
+permissions:
+  contents: read
+
+env:
+  LLM_PROVIDER: ollama
+  LLM_MODEL: ${{ inputs.model || 'qwen3:1.7b' }}
+  OLLAMA_THINK: "false" # skip the reasoning phase on CPU; recipes do not need it
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Ollama
+        run: curl -fsSL https://ollama.com/install.sh | sh
+
+      - name: Start the server
+        run: |
+          if ! curl -sf http://localhost:11434/api/version; then
+            nohup ollama serve > /tmp/ollama.log 2>&1 &
+            for _ in $(seq 1 30); do curl -sf http://localhost:11434/api/version && break; sleep 1; done
+          fi
+
+      - name: Pull the model
+        run: ollama pull "$LLM_MODEL"
+
+      - uses: astral-sh/setup-uv@v7
+
+      - name: Python recipes (structured output, tools, agentic RAG)
+        working-directory: python
+        run: |
+          uv sync
+          uv run cookbook 01-prompt-chaining
+          uv run cookbook 02-routing
+          uv run cookbook bb-03-tools
+          uv run cookbook kb-agentic-rag
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: TypeScript recipes
+        working-directory: typescript
+        run: |
+          npm ci
+          npm run cookbook -- 02-routing
+          npm run cookbook -- bb-03-tools
+
+      - name: Ollama log on failure
+        if: failure()
+        run: cat /tmp/ollama.log 2>/dev/null || journalctl -u ollama --no-pager | tail -100

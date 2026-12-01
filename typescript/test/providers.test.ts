@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
-import { AnthropicClient, OpenAIClient, type Message, type ToolDefinition } from "../src/llm.js";
+import { createServer as createNetServer } from "node:net";
+import { AnthropicClient, LlmError, OllamaClient, OpenAIClient, type Message, type ToolDefinition } from "../src/llm.js";
 
 const SCHEMA = {
   type: "object",
@@ -124,5 +125,52 @@ describe("provider adapters", () => {
     } finally {
       api.close();
     }
+  });
+
+  it("ollama uses native /api/chat with a format schema", async () => {
+    const api = await fakeApi({ model: "qwen3:8b", message: { role: "assistant", content: '{"ok": true}' }, done: true, done_reason: "stop" });
+    try {
+      const llm = new OllamaClient(undefined, api.url);
+      expect(await llm.completeJson("sys", "hello", "probe", SCHEMA)).toEqual({ ok: true });
+      expect(api.seen[0]!.path).toBe("/api/chat");
+      expect(api.seen[0]!.body).toEqual({
+        model: "qwen3:8b", stream: false, format: SCHEMA,
+        messages: [{ role: "system", content: "sys" }, { role: "user", content: "hello" }],
+      });
+    } finally {
+      api.close();
+    }
+  });
+
+  it("ollama chat maps tools and tool results", async () => {
+    const api = await fakeApi({
+      model: "qwen3:8b", done: true, done_reason: "stop",
+      message: { role: "assistant", content: "", tool_calls: [{ function: { name: "get_order_status", arguments: { order_id: "A-1002" } } }] },
+    });
+    try {
+      const llm = new OllamaClient(undefined, api.url.replace("http://", "")); // OLLAMA_HOST may come without a scheme
+      const turn = await llm.chat("sys", conversation, tools);
+      expect(turn).toEqual({ text: null, tool_calls: [{ id: "ollama_call_1", name: "get_order_status", arguments: { order_id: "A-1002" } }] });
+      const body = api.seen[0]!.body;
+      expect(body.tools).toEqual([{ type: "function", function: { name: "get_order_status", description: "Look up an order", parameters: tools[0]!.input_schema } }]);
+      expect(body.messages).toEqual([
+        { role: "system", content: "sys" },
+        { role: "user", content: "Where is A-1001?" },
+        { role: "assistant", content: "", tool_calls: [{ function: { name: "get_order_status", arguments: { order_id: "A-1001" } } }] },
+        { role: "tool", content: '{"status":"shipped"}', tool_name: "get_order_status" },
+      ]);
+    } finally {
+      api.close();
+    }
+  });
+
+  it("ollama unreachable is a clear error", async () => {
+    const probe = createNetServer();
+    await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
+    const port = (probe.address() as AddressInfo).port;
+    await new Promise((resolve) => probe.close(resolve));
+    const error = await new OllamaClient(undefined, `http://127.0.0.1:${port}`).completeJson("sys", "hi", "probe", SCHEMA).catch((e) => e);
+    expect(error).toBeInstanceOf(LlmError);
+    expect((error as LlmError).code).toBe("unreachable");
   });
 });

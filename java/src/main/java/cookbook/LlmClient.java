@@ -24,6 +24,7 @@ public interface LlmClient {
 
     String DEFAULT_ANTHROPIC_MODEL = "claude-sonnet-5-5";
     String DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
+    String DEFAULT_OLLAMA_MODEL = "qwen3:8b";
 
     static LlmClient create() {
         String provider = System.getenv().getOrDefault("LLM_PROVIDER", "anthropic").toLowerCase();
@@ -31,8 +32,9 @@ public interface LlmClient {
         return switch (provider) {
             case "anthropic" -> new AnthropicLlmClient(model != null ? model : DEFAULT_ANTHROPIC_MODEL);
             case "openai" -> new OpenAILlmClient(model != null ? model : DEFAULT_OPENAI_MODEL);
+            case "ollama" -> new OllamaLlmClient(model != null ? model : DEFAULT_OLLAMA_MODEL);
             default -> throw new IllegalArgumentException(
-                    "Unknown LLM_PROVIDER '" + provider + "' (use anthropic or openai; mock is for tests)");
+                    "Unknown LLM_PROVIDER '" + provider + "' (use anthropic, openai or ollama; mock is for tests)");
         };
     }
 }

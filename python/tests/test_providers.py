@@ -11,7 +11,11 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from anthropic import Anthropic
 from openai import OpenAI
 
-from cookbook.llm import AnthropicClient, OpenAIClient
+import socket
+
+import pytest
+
+from cookbook.llm import AnthropicClient, LlmError, OllamaClient, OpenAIClient
 
 SCHEMA = {
     "type": "object",
@@ -135,3 +139,44 @@ def test_openai_chat_maps_function_calls_and_outputs() -> None:
         {"type": "function_call", "call_id": "call_1", "name": "get_order_status", "arguments": '{"order_id": "A-1001"}'},
         {"type": "function_call_output", "call_id": "call_1", "output": '{"status": "shipped"}'},
     ]
+
+
+def test_ollama_uses_native_chat_with_format_schema() -> None:
+    with fake_api({"model": "qwen3:8b", "message": {"role": "assistant", "content": '{"ok": true}'},
+                   "done": True, "done_reason": "stop"}) as (url, seen):
+        llm = OllamaClient(host=url)
+        assert llm.complete_json("sys", "hello", "probe", SCHEMA) == {"ok": True}
+    path, body = seen[0]
+    assert path == "/api/chat"
+    assert body == {"model": "qwen3:8b", "stream": False, "format": SCHEMA, "messages": [
+        {"role": "system", "content": "sys"}, {"role": "user", "content": "hello"}]}
+
+
+def test_ollama_chat_maps_tools_and_tool_results() -> None:
+    with fake_api({"model": "qwen3:8b", "done": True, "done_reason": "stop", "message": {
+        "role": "assistant", "content": "",
+        "tool_calls": [{"function": {"name": "get_order_status", "arguments": {"order_id": "A-1002"}}}]}}) as (url, seen):
+        llm = OllamaClient(host=url.removeprefix("http://"))  # OLLAMA_HOST may come without a scheme
+        turn = llm.chat("sys", CONVERSATION, TOOLS)
+
+    assert turn == {"text": None, "tool_calls": [
+        {"id": "ollama_call_1", "name": "get_order_status", "arguments": {"order_id": "A-1002"}}]}
+    _, body = seen[0]
+    assert body["tools"] == [{"type": "function", "function": {
+        "name": "get_order_status", "description": "Look up an order", "parameters": TOOLS[0]["input_schema"]}}]
+    assert body["messages"] == [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "Where is A-1001?"},
+        {"role": "assistant", "content": "", "tool_calls": [
+            {"function": {"name": "get_order_status", "arguments": {"order_id": "A-1001"}}}]},
+        {"role": "tool", "content": '{"status": "shipped"}', "tool_name": "get_order_status"},
+    ]
+
+
+def test_ollama_unreachable_is_a_clear_error() -> None:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with pytest.raises(LlmError) as error:
+        OllamaClient(host=f"http://127.0.0.1:{port}").complete_json("sys", "hi", "probe", SCHEMA)
+    assert error.value.code == "unreachable"
