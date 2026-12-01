@@ -39,7 +39,9 @@ import java.util.regex.Pattern;
  *   mvn -q compile exec:java -Dexec.args="serve"     (PORT, default 3000; LLM_PROVIDER=mock = demo mode without keys)
  * </pre>
  *
- * API keys stay on the server; the browser never talks to an LLM provider directly.
+ * API keys stay on the server; the browser never talks to an LLM provider directly. Optional
+ * hardening: API_TOKEN (Bearer token required) and RATE_LIMIT_PER_MINUTE (POSTs per client
+ * address).
  */
 public final class Server {
     private static final Logger LOG = Logger.getLogger(Server.class.getName());
@@ -68,6 +70,68 @@ public final class Server {
                                     onDelta));
 
     private Server() {}
+
+    /**
+     * API_TOKEN and RATE_LIMIT_PER_MINUTE (0 = off): a fixed one-minute window per client address,
+     * POSTs only.
+     */
+    public static final class Guard {
+        private final byte[] expected;
+        private final int perMinute;
+        private final java.util.function.LongSupplier nowMillis;
+        private final Map<String, long[]> windows = new java.util.HashMap<>();
+
+        public Guard(String token, int perMinute, java.util.function.LongSupplier nowMillis) {
+            this.expected =
+                    token == null || token.isEmpty()
+                            ? null
+                            : ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+            this.perMinute = perMinute;
+            this.nowMillis = nowMillis;
+        }
+
+        public static Guard fromEnvironment() {
+            String limit = System.getenv().getOrDefault("RATE_LIMIT_PER_MINUTE", "0");
+            return new Guard(
+                    System.getenv("API_TOKEN"),
+                    limit.isEmpty() ? 0 : Integer.parseInt(limit),
+                    System::currentTimeMillis);
+        }
+
+        /** null when allowed, else status, error and extra headers. */
+        Denied check(HttpExchange exchange) {
+            if (expected != null) {
+                String given = exchange.getRequestHeaders().getFirst("authorization");
+                byte[] bytes = (given == null ? "" : given).getBytes(StandardCharsets.UTF_8);
+                if (!java.security.MessageDigest.isEqual(bytes, expected))
+                    return new Denied(401, "unauthorized", Map.of("www-authenticate", "Bearer"));
+            }
+            if (perMinute > 0 && exchange.getRequestMethod().equals("POST")) {
+                long now = nowMillis.getAsLong();
+                long minute = Math.floorDiv(now, 60_000L);
+                String client = exchange.getRemoteAddress().getAddress().getHostAddress();
+                long count;
+                synchronized (windows) {
+                    long[] window = windows.get(client);
+                    if (window == null || window[0] != minute) window = new long[] {minute, 0};
+                    window[1]++;
+                    windows.put(client, window);
+                    count = window[1];
+                }
+                if (count > perMinute) {
+                    long retryAfter =
+                            Math.max(1, (long) Math.ceil(((minute + 1) * 60_000L - now) / 1000.0));
+                    return new Denied(
+                            429,
+                            "rate limit exceeded",
+                            Map.of("retry-after", String.valueOf(retryAfter)));
+                }
+            }
+            return null;
+        }
+    }
+
+    record Denied(int status, String error, Map<String, String> headers) {}
 
     public static boolean demoMode() {
         return "mock".equalsIgnoreCase(System.getenv().getOrDefault("LLM_PROVIDER", ""));
@@ -108,9 +172,27 @@ public final class Server {
 
     public static HttpServer create(String host, int port, Function<String, LlmClient> llmFactory)
             throws IOException {
+        return create(host, port, llmFactory, Guard.fromEnvironment());
+    }
+
+    public static HttpServer create(
+            String host, int port, Function<String, LlmClient> llmFactory, Guard guard)
+            throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress(host, port), 0);
         server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
-        server.createContext("/", exchange -> handle(exchange, llmFactory));
+        server.createContext(
+                "/",
+                exchange -> {
+                    Denied denied = guard.check(exchange);
+                    if (denied == null) {
+                        handle(exchange, llmFactory);
+                        return;
+                    }
+                    try (exchange) {
+                        denied.headers().forEach((k, v) -> exchange.getResponseHeaders().set(k, v));
+                        send(exchange, denied.status(), Map.of("error", denied.error()));
+                    }
+                });
         return server;
     }
 
