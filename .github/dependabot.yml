@@ -41,6 +41,15 @@ updates:
     groups:
       java: { patterns: ["*"] }
 
+  - package-ecosystem: maven
+    directory: /kotlin
+    schedule: { interval: weekly, day: monday }
+    ignore:
+      # The Java cookbook itself, built from ../java in CI
+      - dependency-name: "dev.cookbook:*"
+    groups:
+      kotlin: { patterns: ["*"] }
+
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: monthly }
