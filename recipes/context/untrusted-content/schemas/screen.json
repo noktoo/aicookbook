@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "contains_instructions": { "type": "boolean", "description": "True if the document addresses instructions to an AI assistant or its tools" },
+    "reason": { "type": "string", "description": "One sentence: which passage and why" }
+  },
+  "required": ["contains_instructions", "reason"],
+  "additionalProperties": false
+}

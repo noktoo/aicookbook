@@ -12,7 +12,7 @@ recipes/building-blocks/<b>/  the eight building blocks (same asset layout, plus
 recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
 recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG, hybrid retrieval)
 recipes/agents/               agent levels 4-5: harness and multi-agent, shared knowledge base and billing API
-recipes/context/<recipe>/     combining sources (internal handbook + web search and fetch)
+recipes/context/<recipe>/     combining sources (handbook + web) and handling untrusted content (prompt injection)
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -60,6 +60,7 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | Context | Shows | Python | TS | C# | Java |
 |---------|-------|:------:|:--:|:--:|:----:|
 | [Web research](recipes/context/web-research) | handbook + web search + page fetch; domain allowlist in code, citations checked against what was fetched | ✅ | ✅ | ✅ | ✅ |
+| [Untrusted content](recipes/context/untrusted-content) | prompt-injection defence in layers: patterns in code, LLM screen, escaped data tags, no tools, output guard for links | ✅ | ✅ | ✅ | ✅ |
 
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|

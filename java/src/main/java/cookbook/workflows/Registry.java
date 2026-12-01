@@ -97,6 +97,11 @@ public final class Registry {
         workflows.put(
                 "ctx-web-research",
                 wrap(cookbook.context.WebResearch.Input.class, cookbook.context.WebResearch::run));
+        workflows.put(
+                "ctx-untrusted-content",
+                wrap(
+                        cookbook.context.UntrustedContent.Input.class,
+                        cookbook.context.UntrustedContent::run));
         WORKFLOWS = Map.copyOf(workflows);
     }
 }

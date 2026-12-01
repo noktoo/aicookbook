@@ -4,6 +4,7 @@ import type { LlmClient } from "../llm.js";
 import * as retrievalQuality from "../evals/retrievalQuality.js";
 import * as agentHarness from "../agents/harness.js";
 import * as multiAgent from "../agents/multiAgent.js";
+import * as untrustedContent from "../context/untrustedContent.js";
 import * as webResearch from "../context/webResearch.js";
 import * as routingAccuracy from "../evals/routingAccuracy.js";
 import * as bbControl from "../blocks/control.js";
@@ -47,6 +48,7 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "agent-harness": agentHarness.run,
   "agent-multi-agent": multiAgent.run,
   "ctx-web-research": webResearch.run,
+  "ctx-untrusted-content": untrustedContent.run,
 };
 
 /** Recipes that can also stream their answer as text deltas (server: POST /api/recipes/{id}/stream). */

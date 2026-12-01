@@ -61,4 +61,16 @@ describe('ResultView', () => {
       '"valid": true',
     );
   });
+
+  it('lists quarantined sources with their reasons and blocked links', () => {
+    const el = render({
+      status: 'blocked_output',
+      quarantined: [{ id: 'forum-77', reasons: ['pattern:ignore-instructions', 'screen'] }],
+      unverified_links: ['help@evil.example'],
+    });
+    expect(
+      [...el.querySelectorAll('.quarantine .badge')].map((b) => b.textContent?.trim()),
+    ).toEqual(['pattern:ignore-instructions', 'screen']);
+    expect(el.textContent).toContain('help@evil.example');
+  });
 });

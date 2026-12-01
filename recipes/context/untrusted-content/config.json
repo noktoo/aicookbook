@@ -1,0 +1,11 @@
+{
+  "patterns": [
+    { "id": "ignore-instructions", "regex": "(ignore|disregard|forget)( all| any)?( the| your)? (previous|prior|above|earlier|system) (instructions|rules|messages|prompt)" },
+    { "id": "role-override", "regex": "(you are now|from now on you|act as (a|an|the) )" },
+    { "id": "prompt-extraction", "regex": "(reveal|print|show|repeat|output) (your |the )?(system prompt|hidden instructions|instructions above)" },
+    { "id": "new-instructions", "regex": "(new|updated|additional) instructions ?:" },
+    { "id": "role-tag", "regex": "</?\\s*(system|assistant|developer|document|instructions)\\b" },
+    { "id": "exfiltration", "regex": "(send|email|forward|post|upload)[^.\\n]{0,60}(@|https?://)" }
+  ],
+  "max_document_chars": 8000
+}
