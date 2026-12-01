@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import type { Json } from "./assets.js";
+import { fnv1a32, tokenize } from "./text.js";
 
 export interface ToolCall { id: string; name: string; arguments: Json }
 export type Message =
@@ -16,6 +17,11 @@ export interface ToolDefinition { name: string; description: string; input_schem
 export interface LlmClient {
   completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json>;
   chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn>;
+  embed(texts: string[]): Promise<number[][]>;
+}
+
+export interface Embedder {
+  embed(texts: string[]): Promise<number[][]>;
 }
 
 export const RETRYABLE_CODES = new Set(["overloaded", "rate_limited", "timeout"]);
@@ -29,6 +35,8 @@ export class LlmError extends Error {
 
 export const DEFAULT_MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-5.4-mini", ollama: "qwen3:8b" } as const;
 export const DEFAULT_OLLAMA_HOST = "http://localhost:11434";
+export const DEFAULT_EMBEDDING_MODELS = { openai: "text-embedding-3-small", ollama: "embeddinggemma" } as const;
+export const HASH_EMBEDDING_DIM = 256;
 
 const hasToolCalls = (m: Message): m is Extract<Message, { tool_calls: ToolCall[] }> =>
   "tool_calls" in m && m.tool_calls.length > 0;
@@ -40,6 +48,11 @@ export class AnthropicClient implements LlmClient {
     private readonly client: Anthropic = new Anthropic(), // reads ANTHROPIC_API_KEY
     private readonly maxTokens = 8192,
   ) {}
+
+  /** Anthropic has no embeddings API; the factory pairs it with another embedder. */
+  async embed(): Promise<number[][]> {
+    throw new LlmError("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash", "embeddings_unsupported");
+  }
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     console.info(`anthropic ${this.model} -> ${schemaName}`);
@@ -111,7 +124,14 @@ export class OpenAIClient implements LlmClient {
   constructor(
     private readonly model: string = DEFAULT_MODELS.openai,
     private readonly client: OpenAI = new OpenAI(), // reads OPENAI_API_KEY
+    private readonly embeddingModel: string = process.env.EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODELS.openai,
   ) {}
+
+  async embed(texts: string[]): Promise<number[][]> {
+    console.info(`openai ${this.embeddingModel} -> embed (${texts.length} texts)`);
+    const response = await this.client.embeddings.create({ model: this.embeddingModel, input: texts });
+    return [...response.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
+  }
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     console.info(`openai ${this.model} -> ${schemaName}`);
@@ -179,6 +199,7 @@ export class OllamaClient implements LlmClient {
     private readonly model: string = DEFAULT_MODELS.ollama,
     host: string = process.env.OLLAMA_HOST || DEFAULT_OLLAMA_HOST,
     private readonly timeoutMs = 300_000,
+    private readonly embeddingModel: string = process.env.EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODELS.ollama,
   ) {
     const trimmed = host.replace(/\/+$/, "");
     this.host = /^https?:\/\//.test(trimmed) ? trimmed : `http://${trimmed}`;
@@ -229,13 +250,27 @@ export class OllamaClient implements LlmClient {
     return { text: message.content || null, tool_calls: toolCalls };
   }
 
+  async embed(texts: string[]): Promise<number[][]> {
+    console.info(`ollama ${this.embeddingModel} -> embed (${texts.length} texts)`);
+    const payload = (await this.request("/api/embed", { model: this.embeddingModel, input: texts }, "embed")) as {
+      embeddings?: number[][];
+    };
+    return payload.embeddings ?? [];
+  }
+
   private async post(body: Json, what: string): Promise<OllamaMessage> {
     if (this.think !== undefined) body.think = this.think;
+    const payload = (await this.request("/api/chat", body, what)) as { message?: OllamaMessage; done_reason?: string };
+    if (payload.done_reason === "length") throw new LlmError(`${what}: output hit the length limit`, "max_tokens");
+    return payload.message ?? {};
+  }
+
+  private async request(path: string, body: Json, what: string): Promise<unknown> {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     let response: Response;
     try {
-      response = await fetch(`${this.host}/api/chat`, {
+      response = await fetch(`${this.host}${path}`, {
         method: "POST",
         headers,
         body: JSON.stringify(body),
@@ -249,10 +284,8 @@ export class OllamaClient implements LlmClient {
       throw new LlmError(`Ollama not reachable at ${this.host} (is \`ollama serve\` running?)`, "unreachable");
     }
     const text = await response.text();
-    if (!response.ok) throw ollamaHttpError(response.status, text, this.model);
-    const payload = JSON.parse(text) as { message?: OllamaMessage; done_reason?: string };
-    if (payload.done_reason === "length") throw new LlmError(`${what}: output hit the length limit`, "max_tokens");
-    return payload.message ?? {};
+    if (!response.ok) throw ollamaHttpError(response.status, text, path === "/api/embed" ? this.embeddingModel : this.model);
+    return JSON.parse(text) as unknown;
   }
 }
 
@@ -302,6 +335,46 @@ function toOllama(messages: Message[]): Json[] {
 }
 
 /**
+ * Deterministic, offline embeddings: feature hashing of tokens. Not semantic; for tests and offline demos.
+ * Each token is hashed with FNV-1a 32; index = h % dim, sign = -1 if bit 16 of h is set, else +1. L2-normalised.
+ */
+export class HashEmbedder implements Embedder {
+  constructor(private readonly dim = HASH_EMBEDDING_DIM) {}
+
+  async embed(texts: string[]): Promise<number[][]> {
+    return texts.map((text) => {
+      const v = new Array<number>(this.dim).fill(0);
+      for (const token of tokenize(text)) {
+        const h = fnv1a32(token);
+        v[h % this.dim]! += (h >>> 16) & 1 ? -1 : 1;
+      }
+      const norm = Math.sqrt(v.reduce((sum, x) => sum + x * x, 0));
+      return norm ? v.map((x) => x / norm) : v;
+    });
+  }
+}
+
+/** Chat and structured output from one provider, embeddings from another (created on first use). */
+export class WithEmbeddings implements LlmClient {
+  private embedder?: Embedder;
+
+  constructor(private readonly llm: LlmClient, private readonly makeEmbedder: () => Embedder) {}
+
+  completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
+    return this.llm.completeJson(system, user, schemaName, schema);
+  }
+
+  chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
+    return this.llm.chat(system, messages, tools);
+  }
+
+  embed(texts: string[]): Promise<number[][]> {
+    this.embedder ??= this.makeEmbedder();
+    return this.embedder.embed(texts);
+  }
+}
+
+/**
  * Replays canned responses: by schema name for completeJson, under "chat" for chat.
  * An array is replayed item by item. An item { "$error": code } throws LlmError(code);
  * overloaded, rate_limited and timeout are retryable.
@@ -336,20 +409,48 @@ export class MockClient implements LlmClient {
     this.calls.push({ schemaName: "chat", system, user: JSON.stringify(messages), messages: structuredClone(messages) });
     return this.next<Turn>("chat");
   }
+
+  /** Always the hash embedder: fixtures stay small and deterministic. */
+  async embed(texts: string[]): Promise<number[][]> {
+    this.calls.push({ schemaName: "embed", system: "", user: JSON.stringify(texts) });
+    return new HashEmbedder().embed(texts);
+  }
+}
+
+/** EMBEDDING_PROVIDER: openai | ollama | hash. EMBEDDING_MODEL overrides the model. */
+export function createEmbedder(provider: string): Embedder {
+  switch (provider.toLowerCase()) {
+    case "openai":
+      return new OpenAIClient();
+    case "ollama":
+      return new OllamaClient();
+    case "hash":
+      return new HashEmbedder();
+    default:
+      throw new Error(`Unknown EMBEDDING_PROVIDER '${provider}' (use openai, ollama or hash)`);
+  }
 }
 
 export function createClient(
   provider = process.env.LLM_PROVIDER ?? "anthropic",
   model = process.env.LLM_MODEL,
 ): LlmClient {
-  switch (provider.toLowerCase()) {
+  const name = provider.toLowerCase();
+  let client: LlmClient;
+  switch (name) {
     case "anthropic":
-      return new AnthropicClient(model);
+      client = new AnthropicClient(model);
+      break;
     case "openai":
-      return new OpenAIClient(model);
+      client = new OpenAIClient(model);
+      break;
     case "ollama":
-      return new OllamaClient(model);
+      client = new OllamaClient(model);
+      break;
     default:
       throw new Error(`Unknown LLM_PROVIDER '${provider}' (use anthropic, openai or ollama; mock is for tests)`);
   }
+  // Embeddings: EMBEDDING_PROVIDER if set, else the chat provider; Anthropic has none, so it falls back to OpenAI
+  const embeddingProvider = (process.env.EMBEDDING_PROVIDER || (name === "anthropic" ? "openai" : name)).toLowerCase();
+  return embeddingProvider === name ? client : new WithEmbeddings(client, () => createEmbedder(embeddingProvider));
 }

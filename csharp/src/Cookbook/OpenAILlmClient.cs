@@ -1,14 +1,26 @@
 using System.Text.Json;
+using OpenAI.Embeddings;
 using OpenAI.Responses;
 
 namespace Cookbook;
 
 /// <summary>OpenAI via the Responses API with strict JSON schema output.</summary>
-public sealed class OpenAILlmClient(string model, ResponsesClient? client = null) : ILlmClient
+public sealed class OpenAILlmClient(string model, ResponsesClient? client = null, EmbeddingClient? embeddingClient = null) : ILlmClient
 {
     private readonly ResponsesClient _client =
         client ?? new ResponsesClient(Environment.GetEnvironmentVariable("OPENAI_API_KEY")
                                       ?? throw new InvalidOperationException("OPENAI_API_KEY is not set"));
+
+    private readonly Lazy<EmbeddingClient> _embeddings = new(() => embeddingClient ?? new EmbeddingClient(
+        Environment.GetEnvironmentVariable("EMBEDDING_MODEL") is { Length: > 0 } m ? m : LlmClients.DefaultOpenAIEmbeddingModel,
+        Environment.GetEnvironmentVariable("OPENAI_API_KEY") ?? throw new InvalidOperationException("OPENAI_API_KEY is not set")));
+
+    public async Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"openai embeddings -> embed ({texts.Count} texts)");
+        OpenAIEmbeddingCollection result = (await _embeddings.Value.GenerateEmbeddingsAsync(texts, cancellationToken: cancellationToken)).Value;
+        return result.OrderBy(e => e.Index).Select(e => e.ToFloats().ToArray().Select(f => (double)f).ToArray()).ToList();
+    }
 
     public async Task<JsonElement> CompleteJsonAsync(string system, string user, string schemaName, JsonElement schema,
         CancellationToken cancellationToken = default)

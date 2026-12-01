@@ -1,6 +1,7 @@
 // Registry: recipe id -> run(llm, input)
 import type { Json } from "../assets.js";
 import type { LlmClient } from "../llm.js";
+import * as retrievalQuality from "../evals/retrievalQuality.js";
 import * as routingAccuracy from "../evals/routingAccuracy.js";
 import * as bbControl from "../blocks/control.js";
 import * as bbFeedback from "../blocks/feedback.js";
@@ -10,6 +11,7 @@ import * as bbRecovery from "../blocks/recovery.js";
 import * as bbTools from "../blocks/tools.js";
 import * as bbValidation from "../blocks/validation.js";
 import * as agenticRag from "../knowledge/agenticRag.js";
+import * as hybridRetrieval from "../knowledge/hybridRetrieval.js";
 import * as mcpAgent from "../mcp/agent.js";
 import * as evaluatorOptimizer from "./evaluatorOptimizer.js";
 import * as orchestratorWorkers from "./orchestratorWorkers.js";
@@ -35,6 +37,8 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "bb-07-feedback": bbFeedback.run,
   "mcp-agent": mcpAgent.run,
   "kb-agentic-rag": agenticRag.run,
+  "kb-hybrid-retrieval": hybridRetrieval.run,
+  "eval-retrieval-quality": retrievalQuality.run,
 };
 
 /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*. */

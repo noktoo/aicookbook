@@ -1,0 +1,274 @@
+[
+  {
+    "id": "01-engineering-handbook.md#engineering-handbook",
+    "title": "Engineering handbook"
+  },
+  {
+    "id": "01-engineering-handbook.md#stack",
+    "title": "Engineering handbook > Stack"
+  },
+  {
+    "id": "01-engineering-handbook.md#code-style",
+    "title": "Engineering handbook > Code style"
+  },
+  {
+    "id": "01-engineering-handbook.md#code-review",
+    "title": "Engineering handbook > Code review"
+  },
+  {
+    "id": "01-engineering-handbook.md#branching",
+    "title": "Engineering handbook > Branching"
+  },
+  {
+    "id": "01-engineering-handbook.md#deploys",
+    "title": "Engineering handbook > Deploys"
+  },
+  {
+    "id": "01-engineering-handbook.md#on-call",
+    "title": "Engineering handbook > On-call"
+  },
+  {
+    "id": "02-billing-runbook.md#billing-runbook",
+    "title": "Billing runbook"
+  },
+  {
+    "id": "02-billing-runbook.md#architecture",
+    "title": "Billing runbook > Architecture"
+  },
+  {
+    "id": "02-billing-runbook.md#billing-invoice-generation-lag-5min",
+    "title": "Billing runbook > Common alarms > `billing_invoice_generation_lag > 5min`"
+  },
+  {
+    "id": "02-billing-runbook.md#stripe-webhook-5xx-rate-1",
+    "title": "Billing runbook > Common alarms > `stripe_webhook_5xx_rate > 1%`"
+  },
+  {
+    "id": "02-billing-runbook.md#dunning-email-send-failures-10-hr",
+    "title": "Billing runbook > Common alarms > `dunning_email_send_failures > 10/hr`"
+  },
+  {
+    "id": "02-billing-runbook.md#refund-policy",
+    "title": "Billing runbook > Refund policy"
+  },
+  {
+    "id": "02-billing-runbook.md#known-gotchas",
+    "title": "Billing runbook > Known gotchas"
+  },
+  {
+    "id": "03-incident-2024-q3.md#incident-report-2024-q3-007",
+    "title": "Incident report 2024-Q3-007"
+  },
+  {
+    "id": "03-incident-2024-q3.md#summary",
+    "title": "Incident report 2024-Q3-007 > Summary"
+  },
+  {
+    "id": "03-incident-2024-q3.md#timeline",
+    "title": "Incident report 2024-Q3-007 > Timeline"
+  },
+  {
+    "id": "03-incident-2024-q3.md#root-cause",
+    "title": "Incident report 2024-Q3-007 > Root cause"
+  },
+  {
+    "id": "03-incident-2024-q3.md#action-items",
+    "title": "Incident report 2024-Q3-007 > Action items"
+  },
+  {
+    "id": "03-incident-2024-q3.md#lessons",
+    "title": "Incident report 2024-Q3-007 > Lessons"
+  },
+  {
+    "id": "04-architecture-decisions.md#architecture-decision-records",
+    "title": "Architecture decision records"
+  },
+  {
+    "id": "04-architecture-decisions.md#adr-014-migrate-vector-store-from-pinecone-to-lancedb",
+    "title": "Architecture decision records > ADR-014: migrate vector store from Pinecone to LanceDB"
+  },
+  {
+    "id": "04-architecture-decisions.md#context",
+    "title": "Architecture decision records > ADR-014: migrate vector store from Pinecone to LanceDB > Context"
+  },
+  {
+    "id": "04-architecture-decisions.md#decision",
+    "title": "Architecture decision records > ADR-014: migrate vector store from Pinecone to LanceDB > Decision"
+  },
+  {
+    "id": "04-architecture-decisions.md#alternatives-considered",
+    "title": "Architecture decision records > ADR-014: migrate vector store from Pinecone to LanceDB > Alternatives considered"
+  },
+  {
+    "id": "04-architecture-decisions.md#consequences",
+    "title": "Architecture decision records > ADR-014: migrate vector store from Pinecone to LanceDB > Consequences"
+  },
+  {
+    "id": "04-architecture-decisions.md#adr-018-postgres-connection-pool-ceiling-at-200",
+    "title": "Architecture decision records > ADR-018: Postgres connection pool ceiling at 200"
+  },
+  {
+    "id": "04-architecture-decisions.md#context-2",
+    "title": "Architecture decision records > ADR-018: Postgres connection pool ceiling at 200 > Context"
+  },
+  {
+    "id": "04-architecture-decisions.md#decision-2",
+    "title": "Architecture decision records > ADR-018: Postgres connection pool ceiling at 200 > Decision"
+  },
+  {
+    "id": "04-architecture-decisions.md#alternatives-considered-2",
+    "title": "Architecture decision records > ADR-018: Postgres connection pool ceiling at 200 > Alternatives considered"
+  },
+  {
+    "id": "04-architecture-decisions.md#consequences-2",
+    "title": "Architecture decision records > ADR-018: Postgres connection pool ceiling at 200 > Consequences"
+  },
+  {
+    "id": "04-architecture-decisions.md#adr-021-standardize-on-fastapi-for-new-services",
+    "title": "Architecture decision records > ADR-021: standardize on FastAPI for new services"
+  },
+  {
+    "id": "05-onboarding-guide.md#onboarding-guide",
+    "title": "Onboarding guide"
+  },
+  {
+    "id": "05-onboarding-guide.md#day-1",
+    "title": "Onboarding guide > Day 1"
+  },
+  {
+    "id": "05-onboarding-guide.md#week-1",
+    "title": "Onboarding guide > Week 1"
+  },
+  {
+    "id": "05-onboarding-guide.md#week-2",
+    "title": "Onboarding guide > Week 2"
+  },
+  {
+    "id": "05-onboarding-guide.md#tools-you-ll-need-accounts-for",
+    "title": "Onboarding guide > Tools you'll need accounts for"
+  },
+  {
+    "id": "05-onboarding-guide.md#cultural-notes",
+    "title": "Onboarding guide > Cultural notes"
+  },
+  {
+    "id": "05-onboarding-guide.md#useful-slack-reactions",
+    "title": "Onboarding guide > Useful Slack reactions"
+  },
+  {
+    "id": "05-onboarding-guide.md#your-buddy",
+    "title": "Onboarding guide > Your buddy"
+  },
+  {
+    "id": "06-customer-support-playbook.md#customer-support-playbook",
+    "title": "Customer support playbook"
+  },
+  {
+    "id": "06-customer-support-playbook.md#tools",
+    "title": "Customer support playbook > Tools"
+  },
+  {
+    "id": "06-customer-support-playbook.md#severity",
+    "title": "Customer support playbook > Severity"
+  },
+  {
+    "id": "06-customer-support-playbook.md#when-to-escalate-to-engineering",
+    "title": "Customer support playbook > When to escalate to engineering"
+  },
+  {
+    "id": "06-customer-support-playbook.md#i-was-charged-twice",
+    "title": "Customer support playbook > Common requests > \"I was charged twice\""
+  },
+  {
+    "id": "06-customer-support-playbook.md#can-you-reset-my-password-2fa",
+    "title": "Customer support playbook > Common requests > \"Can you reset my password / 2FA?\""
+  },
+  {
+    "id": "06-customer-support-playbook.md#i-want-to-cancel",
+    "title": "Customer support playbook > Common requests > \"I want to cancel\""
+  },
+  {
+    "id": "06-customer-support-playbook.md#why-is-my-dashboard-slow",
+    "title": "Customer support playbook > Common requests > \"Why is my dashboard slow?\""
+  },
+  {
+    "id": "06-customer-support-playbook.md#where-s-my-export",
+    "title": "Customer support playbook > Common requests > \"Where's my export?\""
+  },
+  {
+    "id": "06-customer-support-playbook.md#logging-your-work",
+    "title": "Customer support playbook > Logging your work"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#data-pipeline-documentation",
+    "title": "Data pipeline documentation"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#overview",
+    "title": "Data pipeline documentation > Overview"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#schedules",
+    "title": "Data pipeline documentation > Schedules"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#stream-processor-flink",
+    "title": "Data pipeline documentation > Schedules > Stream processor (Flink)"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#hourly-micro-batch-airflow",
+    "title": "Data pipeline documentation > Schedules > Hourly micro-batch (Airflow)"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#nightly-batch-etl-airflow",
+    "title": "Data pipeline documentation > Schedules > Nightly batch ETL (Airflow)"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#deploy-schedule",
+    "title": "Data pipeline documentation > Deploy schedule"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#backfills",
+    "title": "Data pipeline documentation > Backfills"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#failures",
+    "title": "Data pipeline documentation > Failures"
+  },
+  {
+    "id": "07-data-pipeline-docs.md#slos",
+    "title": "Data pipeline documentation > SLOs"
+  },
+  {
+    "id": "08-security-policies.md#security-policies",
+    "title": "Security policies"
+  },
+  {
+    "id": "08-security-policies.md#secrets",
+    "title": "Security policies > Secrets"
+  },
+  {
+    "id": "08-security-policies.md#authentication",
+    "title": "Security policies > Authentication"
+  },
+  {
+    "id": "08-security-policies.md#data-classification",
+    "title": "Security policies > Data classification"
+  },
+  {
+    "id": "08-security-policies.md#vulnerability-disclosure",
+    "title": "Security policies > Vulnerability disclosure"
+  },
+  {
+    "id": "08-security-policies.md#incident-classification-security-specific",
+    "title": "Security policies > Incident classification (security-specific)"
+  },
+  {
+    "id": "08-security-policies.md#things-you-should-never-do",
+    "title": "Security policies > Things you should never do"
+  },
+  {
+    "id": "08-security-policies.md#things-you-should-always-do",
+    "title": "Security policies > Things you should always do"
+  }
+]

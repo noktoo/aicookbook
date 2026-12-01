@@ -152,4 +152,11 @@ public final class AnthropicLlmClient implements LlmClient {
         node.properties().forEach(field -> map.put(field.getKey(), toJsonValue(field.getValue())));
         return map;
     }
+
+    /** Anthropic has no embeddings API; the factory pairs it with another embedder. */
+    @Override
+    public List<double[]> embed(List<String> texts) {
+        throw new LlmException("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
+                "embeddings_unsupported", false);
+    }
 }

@@ -57,6 +57,8 @@ public final class Registry {
         workflows.put("bb-07-feedback", wrap(Feedback.Input.class, Feedback::run));
         workflows.put("mcp-agent", wrap(cookbook.mcp.Agent.Input.class, cookbook.mcp.Agent::run));
         workflows.put("kb-agentic-rag", wrap(cookbook.knowledge.AgenticRag.Input.class, cookbook.knowledge.AgenticRag::run));
+        workflows.put("kb-hybrid-retrieval", wrap(cookbook.knowledge.HybridRetrieval.Input.class, cookbook.knowledge.HybridRetrieval::run));
+        workflows.put("eval-retrieval-quality", wrap(cookbook.evals.RetrievalQuality.Input.class, cookbook.evals.RetrievalQuality::run));
         WORKFLOWS = Map.copyOf(workflows);
     }
 }

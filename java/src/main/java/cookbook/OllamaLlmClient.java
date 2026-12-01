@@ -126,6 +126,22 @@ public final class OllamaLlmClient implements LlmClient {
         return out;
     }
 
+    @Override
+    public List<double[]> embed(List<String> texts) {
+        String embeddingModel = LlmClient.embeddingModel(DEFAULT_OLLAMA_EMBEDDING_MODEL);
+        LOG.info(() -> "ollama " + embeddingModel + " -> embed (" + texts.size() + " texts)");
+        ObjectNode body = Recipe.JSON.createObjectNode().put("model", embeddingModel);
+        ArrayNode input = body.putArray("input");
+        texts.forEach(input::add);
+        List<double[]> vectors = new ArrayList<>();
+        for (JsonNode vector : request("/api/embed", body, "embed", embeddingModel).path("embeddings")) {
+            double[] v = new double[vector.size()];
+            for (int i = 0; i < v.length; i++) v[i] = vector.get(i).asDouble();
+            vectors.add(v);
+        }
+        return vectors;
+    }
+
     private JsonNode post(ObjectNode body, String what) {
         if (think != null && !think.isEmpty()) {
             switch (think.toLowerCase()) {
@@ -134,7 +150,15 @@ public final class OllamaLlmClient implements LlmClient {
                 default -> body.put("think", think);
             }
         }
-        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(host + "/api/chat"))
+        JsonNode payload = request("/api/chat", body, what, model);
+        if ("length".equals(payload.path("done_reason").asText())) {
+            throw new LlmException(what + ": output hit the length limit", "max_tokens", false);
+        }
+        return payload.path("message");
+    }
+
+    private JsonNode request(String path, ObjectNode body, String what, String modelName) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(host + path))
                 .timeout(TIMEOUT)
                 .header("content-type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
@@ -152,20 +176,15 @@ public final class OllamaLlmClient implements LlmClient {
             Thread.currentThread().interrupt();
             throw new LlmException(what + ": interrupted");
         }
-        if (response.statusCode() >= 300) throw httpError(response.statusCode(), response.body());
-        JsonNode payload;
+        if (response.statusCode() >= 300) throw httpError(response.statusCode(), response.body(), modelName);
         try {
-            payload = Recipe.JSON.readTree(response.body());
+            return Recipe.JSON.readTree(response.body());
         } catch (JsonProcessingException e) {
             throw new LlmException(what + ": Ollama answered with invalid JSON");
         }
-        if ("length".equals(payload.path("done_reason").asText())) {
-            throw new LlmException(what + ": output hit the length limit", "max_tokens", false);
-        }
-        return payload.path("message");
     }
 
-    private LlmException httpError(int status, String text) {
+    private static LlmException httpError(int status, String text, String model) {
         String detail = text;
         try {
             detail = Recipe.JSON.readTree(text).path("error").asText(text);

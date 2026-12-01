@@ -1,0 +1,19 @@
+{
+  "type": "object",
+  "properties": {
+    "scores": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "Candidate id exactly as given" },
+          "relevance": { "type": "integer", "description": "0 (unrelated) to 3 (directly answers)" }
+        },
+        "required": ["id", "relevance"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["scores"],
+  "additionalProperties": false
+}

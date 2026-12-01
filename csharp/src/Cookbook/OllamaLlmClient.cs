@@ -26,9 +26,13 @@ public sealed class OllamaLlmClient : ILlmClient
         _ => JsonValue.Create(value),
     };
 
-    public OllamaLlmClient(string model, string? host = null, HttpClient? http = null)
+    private readonly string _embeddingModel;
+
+    public OllamaLlmClient(string model, string? host = null, HttpClient? http = null, string? embeddingModel = null)
     {
         _model = model;
+        _embeddingModel = embeddingModel
+            ?? (Environment.GetEnvironmentVariable("EMBEDDING_MODEL") is { Length: > 0 } m ? m : LlmClients.DefaultOllamaEmbeddingModel);
         var configured = host ?? Environment.GetEnvironmentVariable("OLLAMA_HOST");
         var raw = (string.IsNullOrEmpty(configured) ? DefaultHost : configured).TrimEnd('/');
         _host = raw.StartsWith("http://", StringComparison.Ordinal) || raw.StartsWith("https://", StringComparison.Ordinal)
@@ -137,14 +141,32 @@ public sealed class OllamaLlmClient : ILlmClient
         return output;
     }
 
+    public async Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"ollama {_embeddingModel} -> embed ({texts.Count} texts)");
+        var body = new JsonObject { ["model"] = _embeddingModel, ["input"] = new JsonArray(texts.Select(t => (JsonNode)t).ToArray()) };
+        var payload = await RequestAsync("/api/embed", body, "embed", _embeddingModel, cancellationToken);
+        return payload["embeddings"] is JsonArray vectors
+            ? vectors.Select(v => v!.AsArray().Select(x => x!.GetValue<double>()).ToArray()).ToList()
+            : [];
+    }
+
     private async Task<JsonObject> PostAsync(JsonObject body, string what, CancellationToken cancellationToken)
     {
         if (_think is not null) body["think"] = _think.DeepClone();
+        var payload = await RequestAsync("/api/chat", body, what, _model, cancellationToken);
+        if ((string?)payload["done_reason"] == "length")
+            throw new LlmException($"{what}: output hit the length limit", "max_tokens");
+        return payload["message"] as JsonObject ?? new JsonObject();
+    }
+
+    private async Task<JsonObject> RequestAsync(string path, JsonObject body, string what, string model, CancellationToken cancellationToken)
+    {
         HttpResponseMessage response;
         try
         {
             using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-            response = await _http.PostAsync($"{_host}/api/chat", content, cancellationToken);
+            response = await _http.PostAsync($"{_host}{path}", content, cancellationToken);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -158,15 +180,12 @@ public sealed class OllamaLlmClient : ILlmClient
         using (response)
         {
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (!response.IsSuccessStatusCode) throw HttpError((int)response.StatusCode, text);
-            var payload = JsonNode.Parse(text)!.AsObject();
-            if ((string?)payload["done_reason"] == "length")
-                throw new LlmException($"{what}: output hit the length limit", "max_tokens");
-            return payload["message"] as JsonObject ?? new JsonObject();
+            if (!response.IsSuccessStatusCode) throw HttpError((int)response.StatusCode, text, model);
+            return JsonNode.Parse(text)!.AsObject();
         }
     }
 
-    private LlmException HttpError(int status, string text)
+    private static LlmException HttpError(int status, string text, string model)
     {
         var detail = text;
         try
@@ -179,7 +198,7 @@ public sealed class OllamaLlmClient : ILlmClient
         }
         return status switch
         {
-            (int)HttpStatusCode.NotFound => new LlmException($"Ollama: {detail} (try `ollama pull {_model}`)", "model_not_found"),
+            (int)HttpStatusCode.NotFound => new LlmException($"Ollama: {detail} (try `ollama pull {model}`)", "model_not_found"),
             (int)HttpStatusCode.TooManyRequests => new LlmException($"Ollama: {detail}", "rate_limited", retryable: true),
             >= 500 => new LlmException($"Ollama: {detail}", "overloaded", retryable: true),
             _ => new LlmException($"Ollama: HTTP {status}: {detail}", $"http_{status}"),

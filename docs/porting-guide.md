@@ -24,8 +24,11 @@ Schemas use only features that **both** providers' strict modes support: `type` 
 interface LlmClient {
   completeJson(system, user, schemaName, schema) -> JsonObject          // one call, native structured output
   chat(system, messages, tools?)                -> Turn                // multi-turn, optional tool use
+  embed(texts)                                  -> number[][]          // embeddings, one vector per text, in input order
 }
 ```
+
+`embed`: `openai` uses the Embeddings API (`text-embedding-3-small`), `ollama` uses `POST /api/embed` `{ model, input }` → `embeddings` (`embeddinggemma`), `anthropic` throws `LlmError("embeddings_unsupported")` (no embeddings API), `mock` always uses the **hash embedder** (spec in [hybrid-retrieval](../recipes/knowledge/hybrid-retrieval/README.md#embeddings)). The factory reads `EMBEDDING_PROVIDER` (`openai` \| `ollama` \| `hash`; default: the chat provider, `openai` for `anthropic`) and `EMBEDDING_MODEL`; when the embedding provider differs from the chat provider it wraps the client (`WithEmbeddings`): chat and structured output from one, embeddings from the other, created on first use.
 
 `chat` uses a **provider-neutral message format** ([ADR 0008](adr/0008-provider-neutral-chat-and-tools.md)):
 
@@ -98,3 +101,9 @@ Today the TypeScript server implements it (`typescript/src/server.ts`).
 - Use the language's own regex engine, case-insensitive (Python `re.IGNORECASE`, JavaScript flag `i`, .NET `IgnoreCase | CultureInvariant` with a match timeout, Java `CASE_INSENSITIVE | UNICODE_CASE`). Fixtures only use the common subset of the four flavours.
 - Path checks: resolve against the notes folder, follow symlinks where the file exists, require the parent to be exactly the notes folder.
 - The final answer is a `submit_answer` tool call, not prose: that gives structured output through the same `chat` loop and lets code verify every citation before accepting it.
+
+## 8. Retrieval
+
+- Text rules are shared and exact: `tokenize` (lowercase, split on `[^a-z0-9]+`), FNV-1a 32 over UTF-8, `round4` = `floor(x * 10000 + 0.5) / 10000`. Use them instead of the language's own helpers (`round` is half-even in Python and .NET).
+- Rankings sort by score descending and break ties by id with **ordinal** string comparison. Keep summation order as specified (BM25 terms in first-occurrence order, RRF over BM25 then dense) so floating-point results match.
+- `fixtures/chunks.json` pins the chunker; the eval fixture pins the metrics to 4 decimals. Both must pass unchanged in every language.

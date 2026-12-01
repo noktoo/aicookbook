@@ -1,0 +1,204 @@
+[
+  {
+    "id": "reranker-moves-the-answer-to-the-top",
+    "input": {
+      "query": "When does the heavy release job run at night?",
+      "rerank": true
+    },
+    "mock": {
+      "rerank": {
+        "scores": [
+          {
+            "id": "07-data-pipeline-docs.md#deploy-schedule",
+            "relevance": 3
+          },
+          {
+            "id": "01-engineering-handbook.md#deploys",
+            "relevance": 2
+          },
+          {
+            "id": "03-incident-2024-q3.md#action-items",
+            "relevance": 2
+          },
+          {
+            "id": "03-incident-2024-q3.md#root-cause",
+            "relevance": 1
+          },
+          {
+            "id": "not-a-candidate.md#x",
+            "relevance": 3
+          }
+        ]
+      }
+    },
+    "expect": {
+      "query": "When does the heavy release job run at night?",
+      "rankings": {
+        "bm25": [
+          "03-incident-2024-q3.md#root-cause",
+          "01-engineering-handbook.md#deploys",
+          "05-onboarding-guide.md#week-2",
+          "01-engineering-handbook.md#branching",
+          "03-incident-2024-q3.md#action-items"
+        ],
+        "dense": [
+          "06-customer-support-playbook.md#when-to-escalate-to-engineering",
+          "07-data-pipeline-docs.md#data-pipeline-documentation",
+          "03-incident-2024-q3.md#root-cause",
+          "06-customer-support-playbook.md#tools",
+          "02-billing-runbook.md#billing-invoice-generation-lag-5min"
+        ],
+        "hybrid": [
+          "03-incident-2024-q3.md#root-cause",
+          "03-incident-2024-q3.md#action-items",
+          "02-billing-runbook.md#billing-invoice-generation-lag-5min",
+          "03-incident-2024-q3.md#timeline",
+          "07-data-pipeline-docs.md#deploy-schedule"
+        ],
+        "reranked": [
+          "07-data-pipeline-docs.md#deploy-schedule",
+          "03-incident-2024-q3.md#action-items",
+          "01-engineering-handbook.md#deploys",
+          "03-incident-2024-q3.md#root-cause",
+          "02-billing-runbook.md#billing-invoice-generation-lag-5min"
+        ]
+      },
+      "results": [
+        {
+          "id": "07-data-pipeline-docs.md#deploy-schedule",
+          "title": "Data pipeline documentation > Deploy schedule"
+        },
+        {
+          "id": "03-incident-2024-q3.md#action-items",
+          "title": "Incident report 2024-Q3-007 > Action items"
+        },
+        {
+          "id": "01-engineering-handbook.md#deploys",
+          "title": "Engineering handbook > Deploys"
+        },
+        {
+          "id": "03-incident-2024-q3.md#root-cause",
+          "title": "Incident report 2024-Q3-007 > Root cause"
+        },
+        {
+          "id": "02-billing-runbook.md#billing-invoice-generation-lag-5min",
+          "title": "Billing runbook > Common alarms > `billing_invoice_generation_lag > 5min`"
+        }
+      ]
+    }
+  },
+  {
+    "id": "without-rerank-the-hybrid-order-is-final",
+    "input": {
+      "query": "When does the heavy release job run at night?",
+      "rerank": false
+    },
+    "mock": {},
+    "expect": {
+      "query": "When does the heavy release job run at night?",
+      "rankings": {
+        "bm25": [
+          "03-incident-2024-q3.md#root-cause",
+          "01-engineering-handbook.md#deploys",
+          "05-onboarding-guide.md#week-2",
+          "01-engineering-handbook.md#branching",
+          "03-incident-2024-q3.md#action-items"
+        ],
+        "dense": [
+          "06-customer-support-playbook.md#when-to-escalate-to-engineering",
+          "07-data-pipeline-docs.md#data-pipeline-documentation",
+          "03-incident-2024-q3.md#root-cause",
+          "06-customer-support-playbook.md#tools",
+          "02-billing-runbook.md#billing-invoice-generation-lag-5min"
+        ],
+        "hybrid": [
+          "03-incident-2024-q3.md#root-cause",
+          "03-incident-2024-q3.md#action-items",
+          "02-billing-runbook.md#billing-invoice-generation-lag-5min",
+          "03-incident-2024-q3.md#timeline",
+          "07-data-pipeline-docs.md#deploy-schedule"
+        ],
+        "reranked": null
+      },
+      "results": [
+        {
+          "id": "03-incident-2024-q3.md#root-cause",
+          "title": "Incident report 2024-Q3-007 > Root cause"
+        },
+        {
+          "id": "03-incident-2024-q3.md#action-items",
+          "title": "Incident report 2024-Q3-007 > Action items"
+        },
+        {
+          "id": "02-billing-runbook.md#billing-invoice-generation-lag-5min",
+          "title": "Billing runbook > Common alarms > `billing_invoice_generation_lag > 5min`"
+        },
+        {
+          "id": "03-incident-2024-q3.md#timeline",
+          "title": "Incident report 2024-Q3-007 > Timeline"
+        },
+        {
+          "id": "07-data-pipeline-docs.md#deploy-schedule",
+          "title": "Data pipeline documentation > Deploy schedule"
+        }
+      ]
+    }
+  },
+  {
+    "id": "bm25-finds-the-exact-identifier",
+    "input": {
+      "query": "STRIPE_WEBHOOK_SECRET was rotated",
+      "rerank": false
+    },
+    "mock": {},
+    "expect": {
+      "query": "STRIPE_WEBHOOK_SECRET was rotated",
+      "rankings": {
+        "bm25": [
+          "02-billing-runbook.md#stripe-webhook-5xx-rate-1",
+          "02-billing-runbook.md#architecture",
+          "06-customer-support-playbook.md#i-was-charged-twice",
+          "06-customer-support-playbook.md#tools",
+          "06-customer-support-playbook.md#logging-your-work"
+        ],
+        "dense": [
+          "02-billing-runbook.md#stripe-webhook-5xx-rate-1",
+          "06-customer-support-playbook.md#i-was-charged-twice",
+          "06-customer-support-playbook.md#customer-support-playbook",
+          "02-billing-runbook.md#architecture",
+          "06-customer-support-playbook.md#when-to-escalate-to-engineering"
+        ],
+        "hybrid": [
+          "02-billing-runbook.md#stripe-webhook-5xx-rate-1",
+          "06-customer-support-playbook.md#i-was-charged-twice",
+          "02-billing-runbook.md#architecture",
+          "06-customer-support-playbook.md#logging-your-work",
+          "02-billing-runbook.md#refund-policy"
+        ],
+        "reranked": null
+      },
+      "results": [
+        {
+          "id": "02-billing-runbook.md#stripe-webhook-5xx-rate-1",
+          "title": "Billing runbook > Common alarms > `stripe_webhook_5xx_rate > 1%`"
+        },
+        {
+          "id": "06-customer-support-playbook.md#i-was-charged-twice",
+          "title": "Customer support playbook > Common requests > \"I was charged twice\""
+        },
+        {
+          "id": "02-billing-runbook.md#architecture",
+          "title": "Billing runbook > Architecture"
+        },
+        {
+          "id": "06-customer-support-playbook.md#logging-your-work",
+          "title": "Customer support playbook > Logging your work"
+        },
+        {
+          "id": "02-billing-runbook.md#refund-policy",
+          "title": "Billing runbook > Refund policy"
+        }
+      ]
+    }
+  }
+]

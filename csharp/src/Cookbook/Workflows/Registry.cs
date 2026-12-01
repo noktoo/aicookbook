@@ -28,6 +28,8 @@ public static class Registry
             ["bb-07-feedback"] = Wrap<Blocks.FeedbackInput, Blocks.FeedbackResult>(Blocks.Feedback.RunAsync),
             ["mcp-agent"] = Wrap<Mcp.McpAgentInput, Mcp.McpAgentResult>(Mcp.Agent.RunAsync),
             ["kb-agentic-rag"] = Wrap<Knowledge.AgenticRagInput, Knowledge.AgenticRagResult>(Knowledge.AgenticRag.RunAsync),
+            ["kb-hybrid-retrieval"] = Wrap<Knowledge.HybridInput, Knowledge.HybridResult>(Knowledge.HybridRetrieval.RunAsync),
+            ["eval-retrieval-quality"] = Wrap<Evals.RetrievalQualityInput, Evals.RetrievalQualityResult>(Evals.RetrievalQuality.RunAsync),
         };
 
     /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*.</summary>

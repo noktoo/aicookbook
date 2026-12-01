@@ -180,3 +180,22 @@ def test_ollama_unreachable_is_a_clear_error() -> None:
     with pytest.raises(LlmError) as error:
         OllamaClient(host=f"http://127.0.0.1:{port}").complete_json("sys", "hi", "probe", SCHEMA)
     assert error.value.code == "unreachable"
+
+
+def test_openai_embeddings_keep_input_order() -> None:
+    with fake_api({"object": "list", "model": "text-embedding-3-small", "usage": {"prompt_tokens": 2, "total_tokens": 2},
+                   "data": [{"object": "embedding", "index": 1, "embedding": [0.0, 1.0]},
+                            {"object": "embedding", "index": 0, "embedding": [1.0, 0.0]}]}) as (url, seen):
+        llm = OpenAIClient(client=OpenAI(api_key="test", base_url=f"{url}/v1", max_retries=0))
+        assert llm.embed(["a", "b"]) == [[1.0, 0.0], [0.0, 1.0]]
+    path, body = seen[0]
+    assert path == "/v1/embeddings"
+    assert body["model"] == "text-embedding-3-small" and body["input"] == ["a", "b"]
+
+
+def test_ollama_embeddings_use_api_embed() -> None:
+    with fake_api({"model": "embeddinggemma", "embeddings": [[0.6, 0.8], [1, 0]]}) as (url, seen):
+        assert OllamaClient(host=url).embed(["a", "b"]) == [[0.6, 0.8], [1.0, 0.0]]
+    path, body = seen[0]
+    assert path == "/api/embed"
+    assert body == {"model": "embeddinggemma", "input": ["a", "b"]}
