@@ -1,0 +1,15 @@
+{
+  "description": "List prices in USD per million tokens, used to estimate cost per call. Check and update them with the quarterly review; batch, cache and regional rates are not modelled.",
+  "as_of": "2026-12-01",
+  "sources": [
+    "https://platform.claude.com/docs/en/about-claude/pricing",
+    "https://developers.openai.com/api/docs/models/gpt-5.4-mini",
+    "https://openai.com/index/new-embedding-models-and-api-updates/"
+  ],
+  "models": {
+    "anthropic/claude-sonnet-5-5": { "input_per_mtok": 2.0, "output_per_mtok": 10.0 },
+    "openai/gpt-5.4-mini": { "input_per_mtok": 0.75, "output_per_mtok": 4.5 },
+    "openai/text-embedding-3-small": { "input_per_mtok": 0.02, "output_per_mtok": 0.0 },
+    "ollama/*": { "input_per_mtok": 0.0, "output_per_mtok": 0.0 }
+  }
+}

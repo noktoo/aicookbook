@@ -91,6 +91,10 @@ cd python && uv run cookbook bb-03-tools
 
 Any Ollama model with tool and JSON schema support works via `LLM_MODEL`. Small models follow the schemas (Ollama enforces them) but make weaker decisions; run the [routing eval](recipes/evals/routing-accuracy) to compare.
 
+## Usage, cost and tracing
+
+Every provider call emits an OpenTelemetry span following the GenAI semantic conventions and reports its token usage. The CLIs print a summary per model with an estimated cost (list prices in [`recipes/pricing.json`](recipes/pricing.json), dated) to stderr, so stdout stays JSON. Register an OpenTelemetry SDK in your app to export the spans; see [porting guide §9](docs/porting-guide.md#9-telemetry).
+
 ## Quick start
 
 ```bash
@@ -126,7 +130,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama, embeddings, agent runtime)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama, embeddings, agent runtime, telemetry)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 

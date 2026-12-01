@@ -17,8 +17,13 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
 
     public async Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
     {
-        Console.Error.WriteLine($"openai embeddings -> embed ({texts.Count} texts)");
-        OpenAIEmbeddingCollection result = (await _embeddings.Value.GenerateEmbeddingsAsync(texts, cancellationToken: cancellationToken)).Value;
+        var embeddingModel = Environment.GetEnvironmentVariable("EMBEDDING_MODEL") is { Length: > 0 } m ? m : LlmClients.DefaultOpenAIEmbeddingModel;
+        var result = await Telemetry.ObserveAsync("openai", embeddingModel, "embeddings", null, async usage =>
+        {
+            OpenAIEmbeddingCollection r = (await _embeddings.Value.GenerateEmbeddingsAsync(texts, cancellationToken: cancellationToken)).Value;
+            usage.Set(r.Usage?.InputTokenCount, 0);
+            return r;
+        });
         return result.OrderBy(e => e.Index).Select(e => e.ToFloats().ToArray().Select(f => (double)f).ToArray()).ToList();
     }
 
@@ -35,7 +40,12 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
                     schemaName, BinaryData.FromString(schema.GetRawText()), jsonSchemaIsStrict: true),
             },
         };
-        ResponseResult response = await _client.CreateResponseAsync(options, cancellationToken);
+        ResponseResult response = await Telemetry.ObserveAsync("openai", model, "chat", schemaName, async usage =>
+        {
+            ResponseResult r = await _client.CreateResponseAsync(options, cancellationToken);
+            usage.Set(r.Usage?.InputTokenCount, r.Usage?.OutputTokenCount);
+            return r;
+        });
         var text = response.GetOutputText();
         if (string.IsNullOrEmpty(text)) throw new LlmException($"{schemaName}: empty output (status={response.Status})");
         return JsonDocument.Parse(text).RootElement.Clone();
@@ -52,7 +62,12 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
                 tool.Name, BinaryData.FromString(tool.InputSchema.GetRawText()), strictModeEnabled: true, tool.Description));
         }
 
-        ResponseResult response = await _client.CreateResponseAsync(options, cancellationToken);
+        ResponseResult response = await Telemetry.ObserveAsync("openai", model, "chat", null, async usage =>
+        {
+            ResponseResult r = await _client.CreateResponseAsync(options, cancellationToken);
+            usage.Set(r.Usage?.InputTokenCount, r.Usage?.OutputTokenCount);
+            return r;
+        });
         var calls = response.OutputItems.OfType<FunctionCallResponseItem>()
             .Select(item => new ToolCall(item.CallId, item.FunctionName,
                 JsonDocument.Parse(item.FunctionArguments.ToString()).RootElement.Clone()))

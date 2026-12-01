@@ -49,15 +49,19 @@ public final class AnthropicLlmClient implements LlmClient {
         schema.properties().forEach(field ->
                 schemaBuilder.putAdditionalProperty(field.getKey(), JsonValue.from(Recipe.JSON.convertValue(field.getValue(), Object.class))));
 
-        Message message = client.messages().create(MessageCreateParams.builder()
-                .model(model)
-                .maxTokens(maxTokens)
-                .system(system)
-                .addUserMessage(user)
-                .outputConfig(OutputConfig.builder()
-                        .format(JsonOutputFormat.builder().schema(schemaBuilder.build()).build())
-                        .build())
-                .build());
+        Message message = Telemetry.observe("anthropic", model, "chat", schemaName, usage -> {
+            Message m = client.messages().create(MessageCreateParams.builder()
+                    .model(model)
+                    .maxTokens(maxTokens)
+                    .system(system)
+                    .addUserMessage(user)
+                    .outputConfig(OutputConfig.builder()
+                            .format(JsonOutputFormat.builder().schema(schemaBuilder.build()).build())
+                            .build())
+                    .build());
+            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+            return m;
+        });
 
         message.stopReason()
                 .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
@@ -90,7 +94,11 @@ public final class AnthropicLlmClient implements LlmClient {
             params.addTool(Tool.builder().name(tool.name()).description(tool.description()).inputSchema(schema.build()).build());
         }
 
-        Message message = client.messages().create(params.build());
+        Message message = Telemetry.observe("anthropic", model, "chat", null, usage -> {
+            Message m = client.messages().create(params.build());
+            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+            return m;
+        });
         message.stopReason()
                 .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
                 .ifPresent(reason -> {

@@ -17,5 +17,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0011](0011-ollama-via-native-api.md) | Ollama as a third provider through its native API, plain HTTP | Accepted |
 | [0012](0012-embeddings-and-hash-embedder.md) | Embeddings in the LLM abstraction, a deterministic hash embedder for tests, an LLM reranker | Accepted |
 | [0013](0013-agent-runtime-without-agent-sdk.md) | Agent harness and subagents as plain code around the neutral loop, policies as hooks | Accepted |
+| [0014](0014-telemetry-with-otel-api-and-pricing-table.md) | Telemetry with the OpenTelemetry API only, a listener hook and a versioned price table | Accepted |
 
 Template: [template.md](template.md)

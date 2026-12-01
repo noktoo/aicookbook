@@ -4,6 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import type { Json } from "./assets.js";
+import { observe, type Usage } from "./telemetry.js";
 import { fnv1a32, tokenize } from "./text.js";
 
 export interface ToolCall { id: string; name: string; arguments: Json }
@@ -56,12 +57,16 @@ export class AnthropicClient implements LlmClient {
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     console.info(`anthropic ${this.model} -> ${schemaName}`);
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: this.maxTokens,
-      system,
-      messages: [{ role: "user", content: user }],
-      output_config: { format: { type: "json_schema", schema } },
+    const response = await observe("anthropic", this.model, "chat", schemaName, async (usage) => {
+      const r = await this.client.messages.create({
+        model: this.model,
+        max_tokens: this.maxTokens,
+        system,
+        messages: [{ role: "user", content: user }],
+        output_config: { format: { type: "json_schema", schema } },
+      });
+      usage.set(r.usage.input_tokens, r.usage.output_tokens);
+      return r;
     });
     if (response.stop_reason === "max_tokens" || response.stop_reason === "refusal") {
       throw new LlmError(`${schemaName}: stop_reason=${response.stop_reason}`, response.stop_reason);
@@ -73,14 +78,18 @@ export class AnthropicClient implements LlmClient {
 
   async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
     console.info(`anthropic ${this.model} -> chat (${messages.length} messages)`);
-    const response = await this.client.messages.create({
-      model: this.model,
-      max_tokens: this.maxTokens,
-      system,
-      messages: toAnthropic(messages),
-      ...(tools?.length
-        ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema as Anthropic.Tool.InputSchema })) }
-        : {}),
+    const response = await observe("anthropic", this.model, "chat", null, async (usage) => {
+      const r = await this.client.messages.create({
+        model: this.model,
+        max_tokens: this.maxTokens,
+        system,
+        messages: toAnthropic(messages),
+        ...(tools?.length
+          ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema as Anthropic.Tool.InputSchema })) }
+          : {}),
+      });
+      usage.set(r.usage.input_tokens, r.usage.output_tokens);
+      return r;
     });
     if (response.stop_reason === "max_tokens" || response.stop_reason === "refusal") {
       throw new LlmError(`chat: stop_reason=${response.stop_reason}`, response.stop_reason);
@@ -129,17 +138,25 @@ export class OpenAIClient implements LlmClient {
 
   async embed(texts: string[]): Promise<number[][]> {
     console.info(`openai ${this.embeddingModel} -> embed (${texts.length} texts)`);
-    const response = await this.client.embeddings.create({ model: this.embeddingModel, input: texts });
+    const response = await observe("openai", this.embeddingModel, "embeddings", null, async (usage) => {
+      const r = await this.client.embeddings.create({ model: this.embeddingModel, input: texts });
+      usage.set(r.usage?.prompt_tokens, 0);
+      return r;
+    });
     return [...response.data].sort((a, b) => a.index - b.index).map((d) => d.embedding);
   }
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     console.info(`openai ${this.model} -> ${schemaName}`);
-    const response = await this.client.responses.create({
-      model: this.model,
-      instructions: system,
-      input: user,
-      text: { format: { type: "json_schema", name: schemaName, schema, strict: true } },
+    const response = await observe("openai", this.model, "chat", schemaName, async (usage) => {
+      const r = await this.client.responses.create({
+        model: this.model,
+        instructions: system,
+        input: user,
+        text: { format: { type: "json_schema", name: schemaName, schema, strict: true } },
+      });
+      usage.set(r.usage?.input_tokens, r.usage?.output_tokens);
+      return r;
     });
     if (!response.output_text) throw new LlmError(`${schemaName}: empty output (status=${response.status})`);
     return JSON.parse(response.output_text) as Json;
@@ -147,17 +164,21 @@ export class OpenAIClient implements LlmClient {
 
   async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
     console.info(`openai ${this.model} -> chat (${messages.length} messages)`);
-    const response = await this.client.responses.create({
-      model: this.model,
-      instructions: system,
-      input: toOpenAI(messages),
-      ...(tools?.length
-        ? {
-            tools: tools.map((t) => ({
-              type: "function" as const, name: t.name, description: t.description, parameters: t.input_schema, strict: true,
-            })),
-          }
-        : {}),
+    const response = await observe("openai", this.model, "chat", null, async (usage) => {
+      const r = await this.client.responses.create({
+        model: this.model,
+        instructions: system,
+        input: toOpenAI(messages),
+        ...(tools?.length
+          ? {
+              tools: tools.map((t) => ({
+                type: "function" as const, name: t.name, description: t.description, parameters: t.input_schema, strict: true,
+              })),
+            }
+          : {}),
+      });
+      usage.set(r.usage?.input_tokens, r.usage?.output_tokens);
+      return r;
     });
     const toolCalls: ToolCall[] = [];
     for (const item of response.output) {
@@ -207,14 +228,17 @@ export class OllamaClient implements LlmClient {
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     console.info(`ollama ${this.model} -> ${schemaName}`);
-    const message = await this.post(
-      {
-        model: this.model,
-        messages: [{ role: "system", content: system }, { role: "user", content: user }],
-        format: schema,
-        stream: false,
-      },
-      schemaName,
+    const message = await observe("ollama", this.model, "chat", schemaName, (usage) =>
+      this.post(
+        {
+          model: this.model,
+          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          format: schema,
+          stream: false,
+        },
+        schemaName,
+        usage,
+      ),
     );
     if (!message.content) throw new LlmError(`${schemaName}: empty output`);
     try {
@@ -237,7 +261,7 @@ export class OllamaClient implements LlmClient {
         function: { name: t.name, description: t.description, parameters: t.input_schema },
       }));
     }
-    const message = await this.post(body, "chat");
+    const message = await observe("ollama", this.model, "chat", null, (usage) => this.post(body, "chat", usage));
     // Ollama's tool calls carry no id; the neutral format needs one to pair results with calls
     const toolCalls: ToolCall[] = (message.tool_calls ?? []).map((call) => {
       const args = call.function.arguments ?? {};
@@ -252,15 +276,26 @@ export class OllamaClient implements LlmClient {
 
   async embed(texts: string[]): Promise<number[][]> {
     console.info(`ollama ${this.embeddingModel} -> embed (${texts.length} texts)`);
-    const payload = (await this.request("/api/embed", { model: this.embeddingModel, input: texts }, "embed")) as {
-      embeddings?: number[][];
-    };
+    const payload = await observe("ollama", this.embeddingModel, "embeddings", null, async (usage) => {
+      const p = (await this.request("/api/embed", { model: this.embeddingModel, input: texts }, "embed")) as {
+        embeddings?: number[][];
+        prompt_eval_count?: number;
+      };
+      usage.set(p.prompt_eval_count, 0);
+      return p;
+    });
     return payload.embeddings ?? [];
   }
 
-  private async post(body: Json, what: string): Promise<OllamaMessage> {
+  private async post(body: Json, what: string, usage: Usage): Promise<OllamaMessage> {
     if (this.think !== undefined) body.think = this.think;
-    const payload = (await this.request("/api/chat", body, what)) as { message?: OllamaMessage; done_reason?: string };
+    const payload = (await this.request("/api/chat", body, what)) as {
+      message?: OllamaMessage;
+      done_reason?: string;
+      prompt_eval_count?: number;
+      eval_count?: number;
+    };
+    usage.set(payload.prompt_eval_count, payload.eval_count);
     if (payload.done_reason === "length") throw new LlmError(`${what}: output hit the length limit`, "max_tokens");
     return payload.message ?? {};
   }

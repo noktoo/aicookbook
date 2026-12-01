@@ -36,6 +36,10 @@ else
     input.Remove("today"); // live runs use the real date
 }
 
+var meter = new UsageMeter();
+Telemetry.AddListener(meter.Record);
 var result = await workflow(LlmClients.Create(), input, CancellationToken.None);
 Console.WriteLine(result?.ToJsonString(Json.Options));
+// Usage and estimated cost on stderr, so stdout stays pure JSON
+Console.Error.WriteLine(JsonSerializer.Serialize(new { usage = meter.Summary() }, Json.Options));
 return 0;

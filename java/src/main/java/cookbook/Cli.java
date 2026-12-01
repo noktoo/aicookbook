@@ -32,6 +32,10 @@ public final class Cli {
             example.remove("today"); // live runs use the real date
             input = example;
         }
+        Telemetry.UsageMeter meter = new Telemetry.UsageMeter();
+        Telemetry.addListener(meter);
         System.out.println(Recipe.JSON.writeValueAsString(Registry.WORKFLOWS.get(args[0]).run(LlmClient.create(), input)));
+        // Usage and estimated cost on stderr, so stdout stays pure JSON
+        System.err.println(Recipe.JSON.writeValueAsString(java.util.Map.of("usage", meter.summary())));
     }
 }

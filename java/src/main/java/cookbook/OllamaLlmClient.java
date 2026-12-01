@@ -53,7 +53,7 @@ public final class OllamaLlmClient implements LlmClient {
         messages.add(text("user", user));
         body.set("format", schema);
         body.put("stream", false);
-        JsonNode message = post(body, schemaName);
+        JsonNode message = Telemetry.observe("ollama", model, "chat", schemaName, usage -> post(body, schemaName, usage));
         String content = message.path("content").asText("");
         if (content.isEmpty()) throw new LlmException(schemaName + ": empty output");
         try {
@@ -78,7 +78,7 @@ public final class OllamaLlmClient implements LlmClient {
                 function.put("name", t.name()).put("description", t.description()).set("parameters", t.inputSchema());
             }
         }
-        JsonNode message = post(body, "chat");
+        JsonNode message = Telemetry.observe("ollama", model, "chat", null, usage -> post(body, "chat", usage));
         List<Chat.ToolCall> calls = new ArrayList<>();
         for (JsonNode call : message.path("tool_calls")) {
             // Ollama's tool calls carry no id; the neutral format needs one to pair results with calls
@@ -134,7 +134,12 @@ public final class OllamaLlmClient implements LlmClient {
         ArrayNode input = body.putArray("input");
         texts.forEach(input::add);
         List<double[]> vectors = new ArrayList<>();
-        for (JsonNode vector : request("/api/embed", body, "embed", embeddingModel).path("embeddings")) {
+        JsonNode payload = Telemetry.observe("ollama", embeddingModel, "embeddings", null, usage -> {
+            JsonNode p = request("/api/embed", body, "embed", embeddingModel);
+            usage.set(p.has("prompt_eval_count") ? p.get("prompt_eval_count").asLong() : null, 0L);
+            return p;
+        });
+        for (JsonNode vector : payload.path("embeddings")) {
             double[] v = new double[vector.size()];
             for (int i = 0; i < v.length; i++) v[i] = vector.get(i).asDouble();
             vectors.add(v);
@@ -142,7 +147,7 @@ public final class OllamaLlmClient implements LlmClient {
         return vectors;
     }
 
-    private JsonNode post(ObjectNode body, String what) {
+    private JsonNode post(ObjectNode body, String what, Telemetry.Usage usage) {
         if (think != null && !think.isEmpty()) {
             switch (think.toLowerCase()) {
                 case "true" -> body.put("think", true);
@@ -151,6 +156,8 @@ public final class OllamaLlmClient implements LlmClient {
             }
         }
         JsonNode payload = request("/api/chat", body, what, model);
+        usage.set(payload.has("prompt_eval_count") ? payload.get("prompt_eval_count").asLong() : null,
+                payload.has("eval_count") ? payload.get("eval_count").asLong() : null);
         if ("length".equals(payload.path("done_reason").asText())) {
             throw new LlmException(what + ": output hit the length limit", "max_tokens", false);
         }

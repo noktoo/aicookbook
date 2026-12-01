@@ -47,18 +47,22 @@ public final class OpenAILlmClient implements LlmClient {
         schema.properties().forEach(field ->
                 schemaBuilder.putAdditionalProperty(field.getKey(), JsonValue.from(Recipe.JSON.convertValue(field.getValue(), Object.class))));
 
-        Response response = client.responses().create(ResponseCreateParams.builder()
-                .model(model)
-                .instructions(system)
-                .input(user)
-                .text(ResponseTextConfig.builder()
-                        .format(ResponseFormatTextJsonSchemaConfig.builder()
-                                .name(schemaName)
-                                .schema(schemaBuilder.build())
-                                .strict(true)
-                                .build())
-                        .build())
-                .build());
+        Response response = Telemetry.observe("openai", model, "chat", schemaName, usage -> {
+            Response r = client.responses().create(ResponseCreateParams.builder()
+                    .model(model)
+                    .instructions(system)
+                    .input(user)
+                    .text(ResponseTextConfig.builder()
+                            .format(ResponseFormatTextJsonSchemaConfig.builder()
+                                    .name(schemaName)
+                                    .schema(schemaBuilder.build())
+                                    .strict(true)
+                                    .build())
+                            .build())
+                    .build());
+            usage.set(r.usage().map(u -> u.inputTokens()).orElse(null), r.usage().map(u -> u.outputTokens()).orElse(null));
+            return r;
+        });
 
         // The Java SDK has no output_text helper: collect the text parts of all output messages
         String text = response.output().stream()
@@ -90,7 +94,11 @@ public final class OpenAILlmClient implements LlmClient {
                     .name(tool.name()).description(tool.description()).parameters(parameters.build()).strict(true).build());
         }
 
-        Response response = client.responses().create(params.build());
+        Response response = Telemetry.observe("openai", model, "chat", null, usage -> {
+            Response r = client.responses().create(params.build());
+            usage.set(r.usage().map(u -> u.inputTokens()).orElse(null), r.usage().map(u -> u.outputTokens()).orElse(null));
+            return r;
+        });
         List<Chat.ToolCall> calls = new ArrayList<>();
         for (ResponseOutputItem item : response.output()) {
             if (!item.isFunctionCall()) continue;
@@ -139,10 +147,14 @@ public final class OpenAILlmClient implements LlmClient {
     public List<double[]> embed(List<String> texts) {
         String embeddingModel = LlmClient.embeddingModel(DEFAULT_OPENAI_EMBEDDING_MODEL);
         LOG.info(() -> "openai " + embeddingModel + " -> embed (" + texts.size() + " texts)");
-        CreateEmbeddingResponse response = client.embeddings().create(EmbeddingCreateParams.builder()
-                .model(embeddingModel)
-                .inputOfArrayOfStrings(texts)
-                .build());
+        CreateEmbeddingResponse response = Telemetry.observe("openai", embeddingModel, "embeddings", null, usage -> {
+            CreateEmbeddingResponse r = client.embeddings().create(EmbeddingCreateParams.builder()
+                    .model(embeddingModel)
+                    .inputOfArrayOfStrings(texts)
+                    .build());
+            usage.set(r.usage().promptTokens(), 0L);
+            return r;
+        });
         return response.data().stream()
                 .sorted(java.util.Comparator.comparingLong(Embedding::index))
                 .map(e -> e.embedding().stream().mapToDouble(Float::doubleValue).toArray())

@@ -182,6 +182,7 @@ dependencies = [
     { name = "anthropic" },
     { name = "mcp" },
     { name = "openai" },
+    { name = "opentelemetry-api" },
 ]
 
 [package.dev-dependencies]
@@ -194,6 +195,7 @@ requires-dist = [
     { name = "anthropic", specifier = ">=2.14" },
     { name = "mcp", specifier = ">=2.3" },
     { name = "openai", specifier = ">=3.60" },
+    { name = "opentelemetry-api", specifier = ">=1.45.2" },
 ]
 
 [package.metadata.requires-dev]

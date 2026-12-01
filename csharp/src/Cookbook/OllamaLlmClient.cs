@@ -54,7 +54,7 @@ public sealed class OllamaLlmClient : ILlmClient
             ["format"] = JsonNode.Parse(schema.GetRawText()),
             ["stream"] = false,
         };
-        var message = await PostAsync(body, schemaName, cancellationToken);
+        var message = await Telemetry.ObserveAsync("ollama", _model, "chat", schemaName, usage => PostAsync(body, schemaName, usage, cancellationToken));
         var content = (string?)message["content"];
         if (string.IsNullOrEmpty(content)) throw new LlmException($"{schemaName}: empty output");
         try
@@ -87,7 +87,7 @@ public sealed class OllamaLlmClient : ILlmClient
                 },
             }).ToArray());
         }
-        var message = await PostAsync(body, "chat", cancellationToken);
+        var message = await Telemetry.ObserveAsync("ollama", _model, "chat", null, usage => PostAsync(body, "chat", usage, cancellationToken));
         var calls = new List<ToolCall>();
         if (message["tool_calls"] is JsonArray toolCalls)
         {
@@ -145,16 +145,22 @@ public sealed class OllamaLlmClient : ILlmClient
     {
         Console.Error.WriteLine($"ollama {_embeddingModel} -> embed ({texts.Count} texts)");
         var body = new JsonObject { ["model"] = _embeddingModel, ["input"] = new JsonArray(texts.Select(t => (JsonNode)t).ToArray()) };
-        var payload = await RequestAsync("/api/embed", body, "embed", _embeddingModel, cancellationToken);
+        var payload = await Telemetry.ObserveAsync("ollama", _embeddingModel, "embeddings", null, async usage =>
+        {
+            var p = await RequestAsync("/api/embed", body, "embed", _embeddingModel, cancellationToken);
+            usage.Set((long?)p["prompt_eval_count"], 0);
+            return p;
+        });
         return payload["embeddings"] is JsonArray vectors
             ? vectors.Select(v => v!.AsArray().Select(x => x!.GetValue<double>()).ToArray()).ToList()
             : [];
     }
 
-    private async Task<JsonObject> PostAsync(JsonObject body, string what, CancellationToken cancellationToken)
+    private async Task<JsonObject> PostAsync(JsonObject body, string what, Usage usage, CancellationToken cancellationToken)
     {
         if (_think is not null) body["think"] = _think.DeepClone();
         var payload = await RequestAsync("/api/chat", body, what, _model, cancellationToken);
+        usage.Set((long?)payload["prompt_eval_count"], (long?)payload["eval_count"]);
         if ((string?)payload["done_reason"] == "length")
             throw new LlmException($"{what}: output hit the length limit", "max_tokens");
         return payload["message"] as JsonObject ?? new JsonObject();
