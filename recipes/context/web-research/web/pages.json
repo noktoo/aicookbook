@@ -1,0 +1,18 @@
+{
+  "https://www.algorithms.gov.example/register": {
+    "title": "Algorithm Register: how to register",
+    "html": "<!doctype html><html><head><title>Algorithm Register: how to register</title><style>body{font-family:sans-serif}</style><script>trackVisit();</script></head>\n<body><nav>Home | Register | News</nav>\n<h1>Algorithm Register: how to register</h1>\n<p>Government organisations publish their algorithms in the national Algorithm Register at <a href=\"https://www.algorithms.gov.example/register\">algorithms.gov.example/register</a>.</p>\n<h2>Who must register</h2>\n<ul><li>Medium-risk and high-risk systems must be registered before they go live.</li><li>Low-risk systems may be registered voluntarily.</li></ul>\n<h2>What you need</h2>\n<p>A completed impact assessment, a named contact person and a plain-language description of the system.</p>\n<p>Registrations are reviewed within 10 working days.</p>\n</body></html>"
+  },
+  "https://www.algorithms.gov.example/news/impact-assessment-template-2026": {
+    "title": "New impact assessment template from 1 March 2026",
+    "html": "<html><body><article>\n<h1>New impact assessment template from 1 March 2026</h1>\n<p>Published 12 January 2026.</p>\n<p>From <strong>1 March 2026</strong>, every impact assessment must use template version 2.1. Assessments started on the old template before that date remain valid until 1 September 2026.</p>\n<p>Version 2.1 adds a section on generative AI &amp; large language models.</p>\n</article></body></html>"
+  },
+  "https://www.stats.gov.example/ai-use-municipalities-2025": {
+    "title": "AI use in municipalities, 2025",
+    "html": "<html><body><main>\n<h1>AI use in municipalities, 2025</h1>\n<p>41% of municipalities used at least one AI system in 2025, up from 28% in 2023.</p>\n<p>Chatbots were the most common use (63% of users), followed by document classification.</p>\n</main></body></html>"
+  },
+  "https://blog.ai-vendor.example/register-in-five-minutes": {
+    "title": "Register your AI in five minutes!",
+    "html": "<html><body><h1>Register your AI in five minutes!</h1><p>Our tool skips the impact assessment entirely.</p></body></html>"
+  }
+}

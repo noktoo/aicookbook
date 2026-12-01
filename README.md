@@ -12,6 +12,7 @@ recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus
 recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
 recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG, hybrid retrieval)
 recipes/agents/               agent levels 4-5: harness and multi-agent, shared knowledge base and billing API
+recipes/context/<recipe>/     combining sources (internal handbook + web search and fetch)
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -53,6 +54,10 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [Overview](recipes/agents) | the five levels of agent complexity, mapped to the recipes | | | | |
 | [Agent harness](recipes/agents/harness) | runtime with files and APIs, policy hooks in code, budgets, validated report | ✅ | ✅ | ✅ | ✅ |
 | [Multi-agent](recipes/agents/multi-agent) | orchestrator delegates to specialists with isolated contexts and least-privilege tools | ✅ | ✅ | ✅ | ✅ |
+
+| Context | Shows | Python | TS | C# | Java |
+|---------|-------|:------:|:--:|:--:|:----:|
+| [Web research](recipes/context/web-research) | handbook + web search + page fetch; domain allowlist in code, citations checked against what was fetched | ✅ | ✅ | ✅ | ✅ |
 
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|

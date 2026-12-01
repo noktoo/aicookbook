@@ -1,0 +1,57 @@
+[
+  {
+    "name": "search_handbook",
+    "description": "Search the internal AI implementation handbook. Returns the best-matching sections with their ids.",
+    "input_schema": {
+      "type": "object",
+      "properties": { "query": { "type": "string", "description": "Keywords or a question" } },
+      "required": ["query"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "web_search",
+    "description": "Search the web. Only results from approved government domains are returned.",
+    "input_schema": {
+      "type": "object",
+      "properties": { "query": { "type": "string" } },
+      "required": ["query"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "fetch_page",
+    "description": "Fetch a web page as plain text. Only https URLs on approved government domains.",
+    "input_schema": {
+      "type": "object",
+      "properties": { "url": { "type": "string", "description": "An https URL from web_search or the handbook" } },
+      "required": ["url"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "submit_answer",
+    "description": "Submit the final answer. Every citation is checked: handbook quotes against the section, web quotes against a page you fetched with fetch_page.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "answer": { "type": "string" },
+        "citations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": { "type": "string", "enum": ["handbook", "web"] },
+              "ref": { "type": "string", "description": "Handbook section id, or the URL of a fetched page" },
+              "quote": { "type": "string", "description": "Exact text from that section or page" }
+            },
+            "required": ["source", "ref", "quote"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["answer", "citations"],
+      "additionalProperties": false
+    }
+  }
+]

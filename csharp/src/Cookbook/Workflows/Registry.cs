@@ -32,12 +32,14 @@ public static class Registry
             ["eval-retrieval-quality"] = Wrap<Evals.RetrievalQualityInput, Evals.RetrievalQualityResult>(Evals.RetrievalQuality.RunAsync),
             ["agent-harness"] = Wrap<Agents.AgentTaskInput, Agents.HarnessResult>(Agents.Harness.RunAsync),
             ["agent-multi-agent"] = Wrap<Agents.AgentTaskInput, Agents.MultiAgentResult>(Agents.MultiAgent.RunAsync),
+            ["ctx-web-research"] = Wrap<Context.WebResearchInput, Context.WebResearchResult>(Context.WebResearch.RunAsync),
         };
 
-    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, else workflows/*.</summary>
+    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, ctx-* -> context/*, else workflows/*.</summary>
     public static string RecipePath(string id) =>
         id.StartsWith("eval-", StringComparison.Ordinal) ? $"evals/{id["eval-".Length..]}"
         : id.StartsWith("bb-", StringComparison.Ordinal) ? $"building-blocks/{id["bb-".Length..]}"
+        : id.StartsWith("ctx-", StringComparison.Ordinal) ? $"context/{id["ctx-".Length..]}"
         : id.StartsWith("agent-", StringComparison.Ordinal) ? $"agents/{id["agent-".Length..]}"
         : id.StartsWith("kb-", StringComparison.Ordinal) ? $"knowledge/{id["kb-".Length..]}"
         : id.StartsWith("mcp-", StringComparison.Ordinal) ? $"mcp/{id["mcp-".Length..]}"

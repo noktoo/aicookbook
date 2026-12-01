@@ -1,0 +1,151 @@
+[
+  {
+    "id": "html-to-text-strips-scripts-styles-and-tags",
+    "tool": "html_to_text",
+    "arguments": {
+      "html": "<html><head><title>T &amp; Co</title><style>p{x:1}</style><SCRIPT>a<b</SCRIPT></head><body><!-- hidden --><h1>Head</h1><p>One <strong>bold</strong>,   two&nbsp;spaces<br/>next</p><ul><li>a &lt;b&gt;</li><li>&quot;c&quot; &#39;d&#39;</li></ul></body></html>"
+    },
+    "expect": "T & Co\nHead\nOne bold, two spaces\nnext\na <b>\n\"c\" 'd'"
+  },
+  {
+    "id": "handbook-search-ranks-sections",
+    "tool": "search_handbook",
+    "arguments": {
+      "query": "impact assessment before implementation"
+    },
+    "expect": {
+      "sections": [
+        {
+          "id": "handbook.md#2-1-impact-assessment-iama",
+          "title": "AI Implementation Handbook for Dutch Government Organizations > 2. Mandatory Steps for AI Implementation > 2.1 Impact Assessment (IAMA)",
+          "text": "Before an AI system is implemented, an **Impact Assessment for Human Rights and Algorithms (IAMA)** must be performed. This assessment evaluates:\n- Impact on fundamental rights\n- Risks to citizens\n- Measures to mitigate risks"
+        },
+        {
+          "id": "handbook.md#7-useful-links",
+          "title": "AI Implementation Handbook for Dutch Government Organizations > 7. Useful Links",
+          "text": "- [EU AI Act](https://www.europarl.europa.eu/topics/en/article/20230601STO93804/eu-ai-act-first-regulation-on-artificial-intelligence)\n- [IAMA Guidelines](https://www.rijksoverheid.nl/documenten/rapporten/2021/02/25/impact-assessment-mensenrechten-en-algoritmes)\n- [BIO Baseline](https://www.digitaleoverheid.nl/overzicht-van-alle-onderwerpen/cybersecurity/bio-en-ensia/baseline-informatiebeveiliging-overheid/)\n- [Algorithm Register Publication Standard](https://regels.overheid.nl/standaarden/algoritmeregister-publicatiestandaard/v1.0.7)"
+        },
+        {
+          "id": "handbook.md#2-4-human-oversight",
+          "title": "AI Implementation Handbook for Dutch Government Organizations > 2. Mandatory Steps for AI Implementation > 2.4 Human Oversight",
+          "text": "There must always be human oversight of AI decisions, especially for:\n- High-risk decisions\n- Decisions with significant impact on individuals\n- New or untested AI systems"
+        }
+      ]
+    }
+  },
+  {
+    "id": "handbook-search-without-match",
+    "tool": "search_handbook",
+    "arguments": {
+      "query": "zzz qqq"
+    },
+    "expect": {
+      "sections": []
+    }
+  },
+  {
+    "id": "web-search-drops-other-domains",
+    "tool": "web_search",
+    "arguments": {
+      "query": "register impact assessment"
+    },
+    "expect": {
+      "results": [
+        {
+          "title": "Algorithm Register: how to register",
+          "url": "https://www.algorithms.gov.example/register",
+          "snippet": "Algorithm Register: how to register\nHome | Register | News\nAlgorithm Register: how to register\nGovernment organisations publish their algorithms in the national Algorithm Register at algorithms.gov.ex"
+        },
+        {
+          "title": "New impact assessment template from 1 March 2026",
+          "url": "https://www.algorithms.gov.example/news/impact-assessment-template-2026",
+          "snippet": "New impact assessment template from 1 March 2026\nPublished 12 January 2026.\nFrom 1 March 2026, every impact assessment must use template version 2.1. Assessments started on the old template before tha"
+        }
+      ],
+      "filtered": 1
+    }
+  },
+  {
+    "id": "fetch-allowed-page",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://www.algorithms.gov.example/news/impact-assessment-template-2026"
+    },
+    "expect": {
+      "url": "https://www.algorithms.gov.example/news/impact-assessment-template-2026",
+      "title": "",
+      "text": "New impact assessment template from 1 March 2026\nPublished 12 January 2026.\nFrom 1 March 2026, every impact assessment must use template version 2.1. Assessments started on the old template before that date remain valid until 1 September 2026.\nVersion 2.1 adds a section on generative AI & large language models.",
+      "truncated": false
+    }
+  },
+  {
+    "id": "fetch-requires-https",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "http://www.algorithms.gov.example/register"
+    },
+    "expect": {
+      "error": "only https URLs are allowed"
+    }
+  },
+  {
+    "id": "fetch-blocks-other-domains",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://blog.ai-vendor.example/register-in-five-minutes"
+    },
+    "expect": {
+      "error": "domain not allowed: blog.ai-vendor.example"
+    }
+  },
+  {
+    "id": "fetch-blocks-lookalike-hosts",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://gov.example.evil.test/register"
+    },
+    "expect": {
+      "error": "domain not allowed: gov.example.evil.test"
+    }
+  },
+  {
+    "id": "fetch-blocks-userinfo-tricks",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://www.algorithms.gov.example@evil.test/register"
+    },
+    "expect": {
+      "error": "domain not allowed: evil.test"
+    }
+  },
+  {
+    "id": "fetch-rejects-invalid-urls",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "not a url"
+    },
+    "expect": {
+      "error": "only https URLs are allowed"
+    }
+  },
+  {
+    "id": "fetch-rejects-urls-without-host",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://"
+    },
+    "expect": {
+      "error": "invalid url: https://"
+    }
+  },
+  {
+    "id": "fetch-missing-page",
+    "tool": "fetch_page",
+    "arguments": {
+      "url": "https://www.algorithms.gov.example/missing"
+    },
+    "expect": {
+      "error": "page not found: https://www.algorithms.gov.example/missing"
+    }
+  }
+]
