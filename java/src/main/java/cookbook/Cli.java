@@ -13,12 +13,17 @@ import cookbook.workflows.Registry;
  *   mvn -q compile exec:java -Dexec.args="02-routing '{\"user_input\": \"Move my 1:1 to Friday\"}'"
  *   LLM_PROVIDER=openai mvn -q compile exec:java -Dexec.args="03-parallelization"
  *   mvn -q compile exec:java -Dexec.args="eval-routing-accuracy"     # runs the golden set
+ *   mvn -q compile exec:java -Dexec.args="serve"                     # HTTP API for the UI
  * </pre>
  */
 public final class Cli {
     private Cli() {}
 
     public static void main(String[] args) throws Exception {
+        if (args.length > 0 && args[0].equals("serve")) {
+            Server.main(args);
+            return;
+        }
         if (args.length == 0 || !Registry.WORKFLOWS.containsKey(args[0])) {
             System.err.println(
                     "usage: cookbook <"

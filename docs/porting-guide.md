@@ -85,14 +85,25 @@ These tests need no API key and run in CI. Live calls against a real provider ar
 Any backend can serve the UI if it implements:
 
 ```text
-GET  /api/recipes                         -> [{ "id": "01-prompt-chaining", "title": "...", "input_example": {...} }]
+GET  /api/recipes                         -> [{ "id": "01-prompt-chaining", "title": "...", "input_example": {...}, "streams": false }]
 POST /api/recipes/{id}/run   body: input  -> 200 result | 400 { "error": "..." } | 502 { "error": "..." }
 POST /api/recipes/{id}/stream body: input -> 200 text/event-stream | 404 (recipe does not stream) | 400 | 502
 ```
 
 `GET /api/recipes` marks streaming recipes with `"streams": true`. The stream sends `event: delta` with `{ "text": "..." }` per chunk, then `event: done` with `{ "result": {...} }`. An error before the first delta gets a normal status (502); an error after it is sent as `event: error` with `{ "error": "..." }`. The server stops the upstream call when the client disconnects.
 
-Today the TypeScript server implements it (`typescript/src/server.ts`).
+Rules every server follows: JSON bodies are compact UTF-8 (no HTML escaping) with `content-type: application/json; charset=utf-8`; a request body must be a JSON object of at most 64 KiB (else 400); unknown recipe or route → 404; `LlmError` → 502, anything else → 500 with `{ "error": "internal error" }`; `title` is the recipe README's first line without the `#`; `input_example` is the first fixture's input without `today` (evals: `{}`).
+
+**Demo mode:** with `LLM_PROVIDER=mock` every recipe replays the mock of its first fixture, and `input_example` is that fixture's full input, so the UI works without API keys and the contract can be tested against any server: `python3 tools/contract_test.py http://127.0.0.1:3000` (standard library only; CI runs it against all four).
+
+| Language | Server | Start |
+|----------|--------|-------|
+| TypeScript | `node:http` (`typescript/src/server.ts`) | `npm run serve` |
+| Python | `http.server.ThreadingHTTPServer` (`python/src/cookbook/server.py`) | `uv run cookbook-server` |
+| C# | ASP.NET Core minimal APIs (`csharp/src/Cookbook/Server.cs`) | `dotnet run --project src/Cookbook -- serve` |
+| Java | JDK `com.sun.net.httpserver`, virtual threads (`java/src/main/java/cookbook/Server.java`) | `mvn -q compile exec:java -Dexec.args="serve"` |
+
+All listen on `PORT` (default 3000), so the Angular dev proxy works with any of them.
 
 ## 6. MCP
 

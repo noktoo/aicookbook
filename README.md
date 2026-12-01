@@ -18,7 +18,7 @@ docs/porting-guide.md         rules every implementation follows (+ HTTP contrac
 docs/adr/                     architecture decision records
 docs/best-practices.md        production checklist with sources
 python/                       reference implementation (uv, pytest)
-typescript/                   Node implementation + HTTP server for the UI (vitest)
+typescript/                   Node implementation + HTTP server for the UI (vitest); every language has the same server
 csharp/                       .NET 10 implementation (xUnit v3)
 java/                         Java 21 implementation (Maven, JUnit 5)
 kotlin/                       Kotlin on top of the Java implementation: Flow streaming, idiomatic routing port
@@ -112,7 +112,8 @@ uv run cookbook 01-prompt-chaining                 # live call, uses the fixture
 # TypeScript
 cd typescript && npm ci && npm test
 npm run cookbook -- 02-routing '{"user_input": "Move the team meeting to Friday 3pm"}'
-npm run serve                                      # HTTP API on :3000
+npm run serve                                      # HTTP API on :3000 (any language: see porting guide §5)
+LLM_PROVIDER=mock npm run serve                    # demo mode: recipes replay their fixtures, no API keys
 
 # Angular (with the TS server running)
 cd angular && npm ci && npm start                  # http://localhost:4200, proxies /api to :3000

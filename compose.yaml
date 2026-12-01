@@ -1,5 +1,6 @@
 # One command for the whole stack:
 #   docker compose up --build                     # UI on http://localhost:4200, API on :3000 (keys from .env)
+#   LLM_PROVIDER=mock docker compose up --build   # demo mode: recipes replay their fixtures, no keys
 #   docker compose --profile ollama up --build    # plus a local Ollama with the default models, no API keys needed
 # With the ollama profile set LLM_PROVIDER=ollama (and EMBEDDING_PROVIDER=ollama) in .env or the shell.
 services:
@@ -9,6 +10,7 @@ services:
       - path: .env
         required: false
     environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-anthropic} # mock = demo mode, no keys needed
       OLLAMA_HOST: ${OLLAMA_HOST:-http://ollama:11434}
     ports: ["3000:3000"]
 

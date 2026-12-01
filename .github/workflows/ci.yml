@@ -81,6 +81,44 @@ jobs:
       - run: docker compose build
       - run: docker compose config --quiet
 
+  contract:
+    # The HTTP contract (porting guide §5), checked against every server implementation in demo mode
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        server: [typescript, python, csharp, java]
+    env:
+      LLM_PROVIDER: mock
+      PORT: "3000"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        if: matrix.server == 'typescript'
+        with: { node-version: 22, cache: npm, cache-dependency-path: typescript/package-lock.json }
+      - uses: astral-sh/setup-uv@v7
+        if: matrix.server == 'python'
+      - uses: actions/setup-dotnet@v6
+        if: matrix.server == 'csharp'
+        with: { dotnet-version: 10.0.x }
+      - uses: actions/setup-java@v6
+        if: matrix.server == 'java'
+        with: { distribution: temurin, java-version: 21, cache: maven }
+      - name: Start the ${{ matrix.server }} server
+        working-directory: ${{ matrix.server }}
+        run: |
+          case "${{ matrix.server }}" in
+            typescript) npm ci && nohup npm run serve > server.log 2>&1 & ;;
+            python)     uv sync && nohup uv run cookbook-server > server.log 2>&1 & ;;
+            csharp)     dotnet build src/Cookbook && nohup dotnet run --no-build --project src/Cookbook -- serve > server.log 2>&1 & ;;
+            java)       mvn -B -q compile dependency:build-classpath -Dmdep.outputFile=cp.txt \
+                          && nohup java -cp "target/classes:$(cat cp.txt)" cookbook.Server > server.log 2>&1 & ;;
+          esac
+      - run: python3 tools/contract_test.py http://127.0.0.1:3000 --wait 240
+      - name: Server log
+        if: failure()
+        run: cat ${{ matrix.server }}/server.log
+
   mcp-interop:
     # MCP is a protocol: a client in one language must work with a server in another
     runs-on: ubuntu-latest

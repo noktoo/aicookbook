@@ -9,4 +9,10 @@ MODE=(--replace)
 [ "${1:-}" = "--check" ] && MODE=(--dry-run --set-exit-if-changed)
 EXPORTS=()
 for pkg in api code file parser tree util; do EXPORTS+=("--add-exports=jdk.compiler/com.sun.tools.javac.$pkg=ALL-UNNAMED"); done
-find src -name '*.java' -print0 | xargs -0 java "${EXPORTS[@]}" -jar "$JAR" --aosp "${MODE[@]}"
+format() { find src -name '*.java' -print0 | xargs -0 java "${EXPORTS[@]}" -jar "$JAR" --aosp "$@"; }
+if [ "${1:-}" = "--check" ]; then
+  format "${MODE[@]}"
+else
+  format "${MODE[@]}"
+  format "${MODE[@]}" # a second pass: long string literals can need it to reach a stable result
+fi

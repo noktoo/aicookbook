@@ -7,7 +7,10 @@
     <PackageReference Include="Anthropic" Version="13.14.0" />
     <PackageReference Include="OpenAI" Version="2.15.0" />
     <PackageReference Include="ModelContextProtocol" Version="2.4.0" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- ASP.NET Core for the HTTP server (ships with the SDK); it also brings Microsoft.Extensions.Hosting for the MCP server -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Cookbook.Tests" />

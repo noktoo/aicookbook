@@ -4,10 +4,17 @@
 //   LLM_PROVIDER=openai dotnet run --project src/Cookbook -- 03-parallelization
 //   dotnet run --project src/Cookbook -- eval-routing-accuracy        # runs the golden set
 //   dotnet run --project src/Cookbook -- mcp-server                   # MCP support server over stdio
+//   dotnet run --project src/Cookbook -- serve                        # HTTP API for the UI (PORT, LLM_PROVIDER=mock)
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Cookbook;
 using Cookbook.Workflows;
+
+if (args is ["serve", ..])
+{
+    await Server.RunAsync();
+    return 0;
+}
 
 if (args is ["mcp-server", ..])
 {
