@@ -92,4 +92,43 @@ class TelemetryTest {
                                 "openai", "gpt-5.4-mini", "chat", null, null, null, 0, null),
                         pricing));
     }
+
+    @Test
+    void pricesCacheReadsAndWritesSeparately() {
+        Telemetry.Pricing pricing = Telemetry.loadPricing();
+        // Anthropic: 100 uncached + 3000 read + 400 written = 3500 input tokens in total
+        Telemetry.LlmCall anthropic =
+                new Telemetry.LlmCall(
+                        "anthropic",
+                        "claude-sonnet-5-5",
+                        "chat",
+                        null,
+                        3500L,
+                        50L,
+                        0,
+                        null,
+                        3000L,
+                        400L);
+        assertEquals(
+                (100 * 2.0 + 3000 * 0.1 + 400 * 2.5 + 50 * 10.0) / 1_000_000,
+                Telemetry.costUsd(anthropic, pricing),
+                1e-12);
+        // OpenAI: no write price in the table, reads at the cached-input price
+        Telemetry.LlmCall openai =
+                new Telemetry.LlmCall(
+                        "openai",
+                        "gpt-5.4-mini",
+                        "chat",
+                        null,
+                        10_000L,
+                        100L,
+                        0,
+                        null,
+                        8_000L,
+                        null);
+        assertEquals(
+                (2_000 * 0.75 + 8_000 * 0.075 + 100 * 4.5) / 1_000_000,
+                Telemetry.costUsd(openai, pricing),
+                1e-12);
+    }
 }

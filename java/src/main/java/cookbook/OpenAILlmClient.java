@@ -19,6 +19,7 @@ import com.openai.models.responses.ResponseInputItem;
 import com.openai.models.responses.ResponseOutputItem;
 import com.openai.models.responses.ResponseStreamEvent;
 import com.openai.models.responses.ResponseTextConfig;
+import com.openai.models.responses.ResponseUsage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -87,9 +88,7 @@ public final class OpenAILlmClient implements LlmClient {
                                                                                             .build())
                                                                             .build())
                                                             .build());
-                            usage.set(
-                                    r.usage().map(u -> u.inputTokens()).orElse(null),
-                                    r.usage().map(u -> u.outputTokens()).orElse(null));
+                            setUsage(usage, r.usage().orElse(null));
                             return r;
                         });
 
@@ -148,9 +147,7 @@ public final class OpenAILlmClient implements LlmClient {
                         null,
                         usage -> {
                             Response r = client.responses().create(params.build());
-                            usage.set(
-                                    r.usage().map(u -> u.inputTokens()).orElse(null),
-                                    r.usage().map(u -> u.outputTokens()).orElse(null));
+                            setUsage(usage, r.usage().orElse(null));
                             return r;
                         });
         List<Chat.ToolCall> calls = new ArrayList<>();
@@ -175,6 +172,18 @@ public final class OpenAILlmClient implements LlmClient {
                         .map(outputText -> outputText.text())
                         .collect(Collectors.joining());
         return new Chat.Turn(text.isEmpty() ? null : text, calls);
+    }
+
+    /** OpenAI caches long prompt prefixes automatically; cached tokens are part of the input. */
+    private static void setUsage(Telemetry.Usage usage, ResponseUsage u) {
+        if (u == null) return;
+        Long cached;
+        try {
+            cached = u.inputTokensDetails().cachedTokens();
+        } catch (RuntimeException missing) { // older responses and fakes may omit the details
+            cached = null;
+        }
+        usage.set(u.inputTokens(), u.outputTokens(), cached, null);
     }
 
     /** Neutral messages -> Responses API items (function_call / function_call_output). */
@@ -203,11 +212,7 @@ public final class OpenAILlmClient implements LlmClient {
                                                             delta -> onDelta.accept(delta.delta()));
                                             event.completed()
                                                     .flatMap(done -> done.response().usage())
-                                                    .ifPresent(
-                                                            u ->
-                                                                    usage.set(
-                                                                            u.inputTokens(),
-                                                                            u.outputTokens()));
+                                                    .ifPresent(u -> setUsage(usage, u));
                                         });
                     }
                     return null;

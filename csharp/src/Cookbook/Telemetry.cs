@@ -9,14 +9,18 @@ namespace Cookbook;
 
 public sealed record LlmCall(
     string Provider, string Model, string Operation, string? SchemaName, long? InputTokens, long? OutputTokens,
-    double DurationMs, string? Error);
+    double DurationMs, string? Error, long? CacheReadTokens = null, long? CacheWriteTokens = null);
 
 public sealed class Usage
 {
+    /// <summary>Total input, cache reads and writes included (as the GenAI conventions define it).</summary>
     public long? InputTokens { get; private set; }
     public long? OutputTokens { get; private set; }
+    public long? CacheReadTokens { get; private set; }
+    public long? CacheWriteTokens { get; private set; }
 
-    public void Set(long? input, long? output) => (InputTokens, OutputTokens) = (input, output);
+    public void Set(long? input, long? output, long? cacheRead = null, long? cacheWrite = null) =>
+        (InputTokens, OutputTokens, CacheReadTokens, CacheWriteTokens) = (input, output, cacheRead, cacheWrite);
 }
 
 public static class Telemetry
@@ -32,6 +36,21 @@ public static class Telemetry
     public static void RemoveListener(Action<LlmCall> listener)
     {
         lock (Listeners) Listeners.Remove(listener);
+    }
+
+    /// <summary>Usage tags on the activity, then notify the listeners.</summary>
+    private static void Record(Activity? activity, Usage usage, string provider, string model, string operation,
+        string? schemaName, Stopwatch watch, string? error)
+    {
+        if (usage.InputTokens is { } input) activity?.SetTag("gen_ai.usage.input_tokens", input);
+        if (usage.OutputTokens is { } output) activity?.SetTag("gen_ai.usage.output_tokens", output);
+        if (usage.CacheReadTokens is { } read) activity?.SetTag("gen_ai.usage.cache_read.input_tokens", read);
+        if (usage.CacheWriteTokens is { } write) activity?.SetTag("gen_ai.usage.cache_creation.input_tokens", write);
+        var record = new LlmCall(provider, model, operation, schemaName, usage.InputTokens, usage.OutputTokens,
+            watch.Elapsed.TotalMilliseconds, error, usage.CacheReadTokens, usage.CacheWriteTokens);
+        Action<LlmCall>[] snapshot;
+        lock (Listeners) snapshot = [.. Listeners];
+        foreach (var listener in snapshot) listener(record);
     }
 
     /// <summary>ObserveAsync for a stream: the activity stays open until the last delta, an error or the consumer stops.</summary>
@@ -69,13 +88,7 @@ public static class Telemetry
         }
         finally
         {
-            if (usage.InputTokens is { } input) activity?.SetTag("gen_ai.usage.input_tokens", input);
-            if (usage.OutputTokens is { } output) activity?.SetTag("gen_ai.usage.output_tokens", output);
-            var record = new LlmCall(provider, model, "chat", null, usage.InputTokens, usage.OutputTokens,
-                watch.Elapsed.TotalMilliseconds, error);
-            Action<LlmCall>[] snapshot;
-            lock (Listeners) snapshot = [.. Listeners];
-            foreach (var listener in snapshot) listener(record);
+            Record(activity, usage, provider, model, "chat", null, watch, error);
         }
     }
 
@@ -103,20 +116,16 @@ public static class Telemetry
         }
         finally
         {
-            if (usage.InputTokens is { } input) activity?.SetTag("gen_ai.usage.input_tokens", input);
-            if (usage.OutputTokens is { } output) activity?.SetTag("gen_ai.usage.output_tokens", output);
-            var record = new LlmCall(provider, model, operation, schemaName, usage.InputTokens, usage.OutputTokens,
-                watch.Elapsed.TotalMilliseconds, error);
-            Action<LlmCall>[] snapshot;
-            lock (Listeners) snapshot = [.. Listeners];
-            foreach (var listener in snapshot) listener(record);
+            Record(activity, usage, provider, model, operation, schemaName, watch, error);
         }
     }
 }
 
-public sealed record ModelPrice(double InputPerMtok, double OutputPerMtok);
+public sealed record ModelPrice(double InputPerMtok, double OutputPerMtok, double? CacheReadPerMtok = null,
+    double? CacheWritePerMtok = null);
 public sealed record Pricing(string AsOf, Dictionary<string, ModelPrice> Models);
-public sealed record UsageRow(int Calls, int Errors, long InputTokens, long OutputTokens, double? CostUsd);
+public sealed record UsageRow(int Calls, int Errors, long InputTokens, long OutputTokens, long CacheReadTokens,
+    long CacheWriteTokens, double? CostUsd);
 public sealed record UsageSummary(Dictionary<string, UsageRow> ByModel, int Calls, double? CostUsd, string PricesAsOf);
 
 /// <summary>Collects calls while registered; Summary() totals them per provider/model with an estimated cost.</summary>
@@ -143,7 +152,12 @@ public sealed class UsageMeter
         if (!pricing.Models.TryGetValue($"{call.Provider}/{call.Model}", out var price)
             && !pricing.Models.TryGetValue($"{call.Provider}/*", out price)) return null;
         if (call.InputTokens is not { } input) return null;
-        return (input * price.InputPerMtok + (call.OutputTokens ?? 0) * price.OutputPerMtok) / 1_000_000;
+        long read = call.CacheReadTokens ?? 0, write = call.CacheWriteTokens ?? 0;
+        var usd = (input - read - write) * price.InputPerMtok
+                  + read * (price.CacheReadPerMtok ?? price.InputPerMtok)
+                  + write * (price.CacheWritePerMtok ?? price.InputPerMtok)
+                  + (call.OutputTokens ?? 0) * price.OutputPerMtok;
+        return usd / 1_000_000;
     }
 
     public UsageSummary Summary(Pricing? pricing = null)
@@ -153,10 +167,11 @@ public sealed class UsageMeter
         foreach (var call in Calls)
         {
             var key = $"{call.Provider}/{call.Model}";
-            var row = rows.GetValueOrDefault(key) ?? new UsageRow(0, 0, 0, 0, 0);
+            var row = rows.GetValueOrDefault(key) ?? new UsageRow(0, 0, 0, 0, 0, 0, 0);
             var cost = CostUsd(call, pricing);
             rows[key] = new UsageRow(row.Calls + 1, row.Errors + (call.Error is null ? 0 : 1),
                 row.InputTokens + (call.InputTokens ?? 0), row.OutputTokens + (call.OutputTokens ?? 0),
+                row.CacheReadTokens + (call.CacheReadTokens ?? 0), row.CacheWriteTokens + (call.CacheWriteTokens ?? 0),
                 cost is null || row.CostUsd is null ? null : row.CostUsd + cost);
         }
         double? total = rows.Values.Any(r => r.CostUsd is null) ? null : rows.Values.Sum(r => r.CostUsd!.Value);

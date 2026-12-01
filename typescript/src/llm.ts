@@ -84,8 +84,9 @@ export class AnthropicClient implements LlmClient {
         system,
         messages: [{ role: "user", content: user }],
         output_config: { format: { type: "json_schema", schema } },
+        ...anthropicCache(),
       });
-      usage.set(r.usage.input_tokens, r.usage.output_tokens);
+      usage.set(...anthropicUsage(r.usage));
       return r;
     });
     if (response.stop_reason === "max_tokens" || response.stop_reason === "refusal") {
@@ -113,8 +114,9 @@ export class AnthropicClient implements LlmClient {
               })),
             }
           : {}),
+        ...anthropicCache(),
       });
-      usage.set(r.usage.input_tokens, r.usage.output_tokens);
+      usage.set(...anthropicUsage(r.usage));
       return r;
     });
     if (response.stop_reason === "max_tokens" || response.stop_reason === "refusal") {
@@ -133,15 +135,46 @@ export class AnthropicClient implements LlmClient {
     console.info(`anthropic ${this.model} -> stream (${messages.length} messages)`);
     const { client, model, maxTokens } = this;
     return observeStream("anthropic", model, async function* (usage) {
-      const stream = client.messages.stream({ model, max_tokens: maxTokens, system, messages: toAnthropic(messages) });
-      let input: number | undefined;
+      const stream = client.messages.stream({
+        model,
+        max_tokens: maxTokens,
+        system,
+        messages: toAnthropic(messages),
+        ...anthropicCache(),
+      });
+      let start: Anthropic.Usage | undefined;
       for await (const event of stream) {
-        if (event.type === "message_start") input = event.message.usage.input_tokens;
+        if (event.type === "message_start") start = event.message.usage;
         else if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
-        else if (event.type === "message_delta") usage.set(input, event.usage.output_tokens);
+        else if (event.type === "message_delta" && start) {
+          usage.set(...anthropicUsage({ ...start, output_tokens: event.usage.output_tokens }));
+        }
       }
     });
   }
+}
+
+/** PROMPT_CACHE=off disables explicit prompt caching (Anthropic); on by default. */
+export const promptCacheEnabled = () =>
+  !["off", "false", "0"].includes((process.env.PROMPT_CACHE ?? "on").toLowerCase());
+
+/**
+ * Automatic caching: one top-level marker, the API caches up to the last cacheable block and moves it forward as the
+ * conversation grows. Prompts below the model's minimum (e.g. 512 tokens) are simply not cached.
+ */
+const anthropicCache = (): { cache_control?: Anthropic.CacheControlEphemeral } =>
+  promptCacheEnabled() ? { cache_control: { type: "ephemeral" } } : {};
+
+/** Anthropic's input_tokens excludes cache reads and writes; the neutral total includes them. */
+function anthropicUsage(u: Anthropic.Usage): [number, number, number, number] {
+  const read = u.cache_read_input_tokens ?? 0;
+  const write = u.cache_creation_input_tokens ?? 0;
+  return [u.input_tokens + read + write, u.output_tokens, read, write];
+}
+
+/** OpenAI caches long prompt prefixes automatically; cached_tokens is part of input_tokens. */
+function openAIUsage(u: OpenAI.Responses.ResponseUsage | undefined): [number?, number?, number?] {
+  return u ? [u.input_tokens, u.output_tokens, u.input_tokens_details?.cached_tokens] : [];
 }
 
 /** Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn. */
@@ -199,7 +232,7 @@ export class OpenAIClient implements LlmClient {
         input: user,
         text: { format: { type: "json_schema", name: schemaName, schema, strict: true } },
       });
-      usage.set(r.usage?.input_tokens, r.usage?.output_tokens);
+      usage.set(...openAIUsage(r.usage));
       return r;
     });
     if (!response.output_text) throw new LlmError(`${schemaName}: empty output (status=${response.status})`);
@@ -225,7 +258,7 @@ export class OpenAIClient implements LlmClient {
             }
           : {}),
       });
-      usage.set(r.usage?.input_tokens, r.usage?.output_tokens);
+      usage.set(...openAIUsage(r.usage));
       return r;
     });
     const toolCalls: ToolCall[] = [];
@@ -249,8 +282,7 @@ export class OpenAIClient implements LlmClient {
       });
       for await (const event of stream) {
         if (event.type === "response.output_text.delta") yield event.delta;
-        else if (event.type === "response.completed")
-          usage.set(event.response.usage?.input_tokens, event.response.usage?.output_tokens);
+        else if (event.type === "response.completed") usage.set(...openAIUsage(event.response.usage));
       }
     });
   }

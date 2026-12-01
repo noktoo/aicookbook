@@ -44,7 +44,7 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
         ResponseResult response = await Telemetry.ObserveAsync("openai", model, "chat", schemaName, async usage =>
         {
             ResponseResult r = await _client.CreateResponseAsync(options, cancellationToken);
-            usage.Set(r.Usage?.InputTokenCount, r.Usage?.OutputTokenCount);
+            SetUsage(usage, r.Usage);
             return r;
         });
         var text = response.GetOutputText();
@@ -66,7 +66,7 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
         ResponseResult response = await Telemetry.ObserveAsync("openai", model, "chat", null, async usage =>
         {
             ResponseResult r = await _client.CreateResponseAsync(options, cancellationToken);
-            usage.Set(r.Usage?.InputTokenCount, r.Usage?.OutputTokenCount);
+            SetUsage(usage, r.Usage);
             return r;
         });
         var calls = response.OutputItems.OfType<FunctionCallResponseItem>()
@@ -92,9 +92,13 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
         {
             if (update is StreamingResponseOutputTextDeltaUpdate delta) yield return delta.Delta;
             else if (update is StreamingResponseCompletedUpdate completed)
-                usage.Set(completed.Response.Usage?.InputTokenCount, completed.Response.Usage?.OutputTokenCount);
+                SetUsage(usage, completed.Response.Usage);
         }
     }
+
+    /// <summary>OpenAI caches long prompt prefixes automatically; cached tokens are part of the input count.</summary>
+    private static void SetUsage(Usage usage, ResponseTokenUsage? u) =>
+        usage.Set(u?.InputTokenCount, u?.OutputTokenCount, u?.InputTokenDetails?.CachedTokenCount);
 
     /// <summary>Neutral messages -> Responses API items (function_call / function_call_output).</summary>
     private static List<ResponseItem> ToOpenAI(IReadOnlyList<ChatMessage> messages)

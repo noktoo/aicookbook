@@ -4,6 +4,7 @@ import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.http.StreamResponse;
+import com.anthropic.models.messages.CacheControlEphemeral;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.JsonOutputFormat;
@@ -16,6 +17,7 @@ import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.Tool;
 import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUseBlockParam;
+import com.anthropic.models.messages.Usage;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 
@@ -73,6 +75,7 @@ public final class AnthropicLlmClient implements LlmClient {
                                                             .model(model)
                                                             .maxTokens(maxTokens)
                                                             .system(system)
+                                                            .cacheControl(cache())
                                                             .addUserMessage(user)
                                                             .outputConfig(
                                                                     OutputConfig.builder()
@@ -85,7 +88,7 @@ public final class AnthropicLlmClient implements LlmClient {
                                                                                             .build())
                                                                             .build())
                                                             .build());
-                            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+                            setUsage(usage, m.usage());
                             return m;
                         });
 
@@ -121,7 +124,11 @@ public final class AnthropicLlmClient implements LlmClient {
             String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
         LOG.info(() -> "anthropic " + model + " -> chat (" + messages.size() + " messages)");
         MessageCreateParams.Builder params =
-                MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+                MessageCreateParams.builder()
+                        .model(model)
+                        .maxTokens(maxTokens)
+                        .system(system)
+                        .cacheControl(cache());
         toAnthropic(messages).forEach(params::addMessage);
         for (Chat.ToolDefinition tool : tools == null ? List.<Chat.ToolDefinition>of() : tools) {
             Tool.InputSchema.Builder schema = Tool.InputSchema.builder();
@@ -149,7 +156,7 @@ public final class AnthropicLlmClient implements LlmClient {
                         null,
                         usage -> {
                             Message m = client.messages().create(params.build());
-                            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+                            setUsage(usage, m.usage());
                             return m;
                         });
         message.stopReason()
@@ -183,7 +190,11 @@ public final class AnthropicLlmClient implements LlmClient {
     public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
         LOG.info(() -> "anthropic " + model + " -> stream (" + messages.size() + " messages)");
         MessageCreateParams.Builder params =
-                MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+                MessageCreateParams.builder()
+                        .model(model)
+                        .maxTokens(maxTokens)
+                        .system(system)
+                        .cacheControl(cache());
         toAnthropic(messages).forEach(params::addMessage);
         Telemetry.observe(
                 "anthropic",
@@ -191,7 +202,7 @@ public final class AnthropicLlmClient implements LlmClient {
                 "chat",
                 null,
                 usage -> {
-                    Long[] input = {null};
+                    Usage[] first = {null};
                     try (StreamResponse<RawMessageStreamEvent> stream =
                             client.messages().createStreaming(params.build())) {
                         stream.stream()
@@ -200,24 +211,48 @@ public final class AnthropicLlmClient implements LlmClient {
                                             event.messageStart()
                                                     .ifPresent(
                                                             start ->
-                                                                    input[0] =
+                                                                    first[0] =
                                                                             start.message()
-                                                                                    .usage()
-                                                                                    .inputTokens());
+                                                                                    .usage());
                                             event.contentBlockDelta()
                                                     .flatMap(block -> block.delta().text())
                                                     .ifPresent(text -> onDelta.accept(text.text()));
                                             event.messageDelta()
                                                     .ifPresent(
-                                                            delta ->
-                                                                    usage.set(
-                                                                            input[0],
+                                                            delta -> {
+                                                                if (first[0] != null)
+                                                                    setUsage(
+                                                                            usage,
+                                                                            first[0],
                                                                             delta.usage()
-                                                                                    .outputTokens()));
+                                                                                    .outputTokens());
+                                                            });
                                         });
                     }
                     return null;
                 });
+    }
+
+    /**
+     * Automatic caching: one top-level marker, the API caches up to the last cacheable block and
+     * moves it forward as the conversation grows. Prompts below the model's minimum (e.g. 512
+     * tokens) are simply not cached.
+     */
+    private static CacheControlEphemeral cache() {
+        return LlmClient.promptCacheEnabled() ? CacheControlEphemeral.builder().build() : null;
+    }
+
+    private static void setUsage(Telemetry.Usage usage, Usage u) {
+        setUsage(usage, u, u.outputTokens());
+    }
+
+    /**
+     * Anthropic's input_tokens excludes cache reads and writes; the neutral total includes them.
+     */
+    private static void setUsage(Telemetry.Usage usage, Usage u, long outputTokens) {
+        long read = u.cacheReadInputTokens().orElse(0L);
+        long write = u.cacheCreationInputTokens().orElse(0L);
+        usage.set(u.inputTokens() + read + write, outputTokens, read, write);
     }
 
     /**

@@ -3,7 +3,8 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import Anthropic from "@anthropic-ai/sdk";
 import { describe, expect, it } from "vitest";
-import { AnthropicClient, OllamaClient } from "../src/llm.js";
+import OpenAI from "openai";
+import { AnthropicClient, OllamaClient, OpenAIClient } from "../src/llm.js";
 import { UsageMeter, addListener, costUsd, loadPricing, removeListener, type LlmCall } from "../src/telemetry.js";
 
 const SCHEMA = {
@@ -12,6 +13,110 @@ const SCHEMA = {
   required: ["ok"],
   additionalProperties: false,
 };
+
+async function serve(body: unknown) {
+  const seen: Record<string, unknown>[] = [];
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    seen.push(JSON.parse(Buffer.concat(chunks).toString()) as Record<string, unknown>);
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(body));
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen, close: () => server.close() };
+}
+
+async function capture(fn: () => Promise<unknown>): Promise<LlmCall> {
+  const meter = new UsageMeter();
+  addListener(meter.listener);
+  try {
+    await fn();
+  } finally {
+    removeListener(meter.listener);
+  }
+  return meter.calls[0]!;
+}
+
+const anthropicMessage = (usage: Record<string, number>) => ({
+  id: "msg_1",
+  type: "message",
+  role: "assistant",
+  model: "claude-sonnet-5-5",
+  content: [{ type: "text", text: '{"ok": true}' }],
+  stop_reason: "end_turn",
+  stop_sequence: null,
+  usage,
+});
+
+describe("prompt caching", () => {
+  it("anthropic: automatic caching on, cache tokens count as input and are priced separately", async () => {
+    const api = await serve(
+      anthropicMessage({
+        input_tokens: 100,
+        output_tokens: 50,
+        cache_read_input_tokens: 3000,
+        cache_creation_input_tokens: 400,
+      }),
+    );
+    try {
+      const llm = new AnthropicClient(undefined, new Anthropic({ apiKey: "test", baseURL: api.url, maxRetries: 0 }));
+      const call = await capture(() => llm.completeJson("s", "u", "probe", SCHEMA));
+      expect(api.seen[0]!.cache_control).toEqual({ type: "ephemeral" });
+      expect([call.input_tokens, call.cache_read_tokens, call.cache_write_tokens]).toEqual([3500, 3000, 400]);
+      expect(costUsd(call, loadPricing())).toBeCloseTo((100 * 2 + 3000 * 0.1 + 400 * 2.5 + 50 * 10) / 1_000_000, 12);
+    } finally {
+      api.close();
+    }
+  });
+
+  it("anthropic: PROMPT_CACHE=off sends no cache_control", async () => {
+    const api = await serve(anthropicMessage({ input_tokens: 1, output_tokens: 1 }));
+    process.env.PROMPT_CACHE = "off";
+    try {
+      const llm = new AnthropicClient(undefined, new Anthropic({ apiKey: "test", baseURL: api.url, maxRetries: 0 }));
+      await llm.completeJson("s", "u", "probe", SCHEMA);
+      expect(api.seen[0]).not.toHaveProperty("cache_control");
+    } finally {
+      delete process.env.PROMPT_CACHE;
+      api.close();
+    }
+  });
+
+  it("openai: cached_tokens from the usage details", async () => {
+    const api = await serve({
+      id: "resp_1",
+      object: "response",
+      created_at: 0,
+      model: "gpt-5.4-mini",
+      status: "completed",
+      output: [
+        {
+          type: "message",
+          id: "m1",
+          role: "assistant",
+          status: "completed",
+          content: [{ type: "output_text", text: '{"ok": true}', annotations: [] }],
+        },
+      ],
+      usage: {
+        input_tokens: 10_000,
+        output_tokens: 100,
+        total_tokens: 10_100,
+        input_tokens_details: { cached_tokens: 8_000 },
+        output_tokens_details: { reasoning_tokens: 0 },
+      },
+    });
+    try {
+      const llm = new OpenAIClient(undefined, new OpenAI({ apiKey: "test", baseURL: `${api.url}/v1`, maxRetries: 0 }));
+      const call = await capture(() => llm.completeJson("s", "u", "probe", SCHEMA));
+      expect([call.input_tokens, call.cache_read_tokens, call.cache_write_tokens]).toEqual([10_000, 8_000, null]);
+      expect(costUsd(call, loadPricing())).toBeCloseTo((2_000 * 0.75 + 8_000 * 0.075 + 100 * 4.5) / 1_000_000, 12);
+    } finally {
+      api.close();
+    }
+  });
+});
 
 describe("telemetry", () => {
   it("records usage and cost for a provider call", async () => {
@@ -84,6 +189,8 @@ describe("telemetry", () => {
       schema_name: null,
       input_tokens: input,
       output_tokens: input,
+      cache_read_tokens: null,
+      cache_write_tokens: null,
       duration_ms: 0,
       error: null,
     });
