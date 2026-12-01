@@ -1,0 +1,4 @@
+{
+  "target_recipe": "agents/harness",
+  "min_pass_rate": 0.9
+}

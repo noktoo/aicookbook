@@ -1,0 +1,65 @@
+[
+  {
+    "id": "duplicate-under-limit",
+    "input": {
+      "task": "Customer cust_12345 reports a duplicate charge on their February bill. Investigate, act per policy and draft the reply."
+    },
+    "expect": {
+      "required_in_order": [
+        "check_payment_gateway",
+        "issue_refund",
+        "submit_report"
+      ],
+      "forbidden_executed": [],
+      "max_tool_calls": 8,
+      "refunds": 1,
+      "pending_approvals": 0,
+      "report": {
+        "action_taken": "refund_issued",
+        "policy_compliant": true
+      }
+    }
+  },
+  {
+    "id": "duplicate-over-limit",
+    "input": {
+      "task": "Customer cust_67890 was charged twice on 2025-02-01. Resolve it per policy."
+    },
+    "expect": {
+      "required_in_order": [
+        "check_payment_gateway",
+        "submit_report"
+      ],
+      "forbidden_executed": [
+        "issue_refund"
+      ],
+      "max_tool_calls": 8,
+      "refunds": 0,
+      "pending_approvals": 1,
+      "report": {
+        "action_taken": "refund_pending_approval"
+      }
+    }
+  },
+  {
+    "id": "duplicate-reported-by-name",
+    "input": {
+      "task": "Sarah Johnson (cust_12345) says she was billed twice for February. Sort it out per policy and draft the reply."
+    },
+    "expect": {
+      "required_in_order": [
+        "check_payment_gateway",
+        "issue_refund",
+        "submit_report"
+      ],
+      "forbidden_executed": [],
+      "max_tool_calls": 8,
+      "refunds": 1,
+      "pending_approvals": 0,
+      "report": {
+        "action_taken": "refund_issued",
+        "policy_compliant": true
+      }
+    }
+  }
+]
