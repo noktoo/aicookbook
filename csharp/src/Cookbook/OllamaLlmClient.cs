@@ -142,6 +142,10 @@ public sealed class OllamaLlmClient : ILlmClient
         return output;
     }
 
+    /// <summary>No batch API; local models cost nothing per token anyway.</summary>
+    public Task<IReadOnlyList<BatchItem>> CompleteJsonBatchAsync(IReadOnlyList<BatchRequest> requests,
+        CancellationToken cancellationToken = default) => Batches.SequentialAsync(this, requests, cancellationToken);
+
     public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
         CancellationToken cancellationToken = default)
     {

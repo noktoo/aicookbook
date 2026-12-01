@@ -31,10 +31,10 @@ The cases run sequentially so that the mock replays deterministically. Against a
 ## Input
 
 ```json
-{ "cases": [ { "id": "string", "input": { "user_input": "string" }, "expected": "new_event | modify_event | other" } ] }
+{ "cases": [ { "id": "string", "input": { "user_input": "string" }, "expected": "new_event | modify_event | other" } ], "batch": false }
 ```
 
-`cases` is optional. Without it, the golden set is used.
+`cases` is optional. Without it, the golden set is used. `"batch": true` sends all cases through the provider's batch API (`completeJsonBatch`, porting guide §2) instead of one call after the other: about half the price, results within 24 hours, so it suits large golden sets and nightly runs rather than an interactive check. A case whose batch request failed counts as wrong with `predicted = "error:<code>"`.
 
 ## Result
 

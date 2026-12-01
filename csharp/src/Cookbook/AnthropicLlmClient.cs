@@ -81,6 +81,65 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
         return new Turn(texts.Count > 0 ? string.Concat(texts) : null, calls);
     }
 
+    /// <summary>Message Batches API: one batch, polled until it has ended, results matched by custom_id (r0, r1, ...).</summary>
+    public async Task<IReadOnlyList<BatchItem>> CompleteJsonBatchAsync(IReadOnlyList<BatchRequest> requests,
+        CancellationToken cancellationToken = default)
+    {
+        var (poll, timeout) = Batches.Timing();
+        var schemaName = requests.Count > 0 ? requests[0].SchemaName : "";
+        Console.Error.WriteLine($"anthropic {model} -> batch of {requests.Count} ({schemaName})");
+        var found = await Telemetry.ObserveAsync("anthropic", model, "chat", $"batch:{schemaName}", async usage =>
+        {
+            var batch = await _client.Messages.Batches.Create(new Anthropic.Models.Messages.Batches.BatchCreateParams
+            {
+                Requests = requests.Select((r, i) => new Anthropic.Models.Messages.Batches.Request
+                {
+                    CustomID = $"r{i}",
+                    Params = new Anthropic.Models.Messages.Batches.Params
+                    {
+                        Model = model,
+                        MaxTokens = maxTokens,
+                        System = r.System,
+                        Messages = [new UserMessageParam { Content = r.User }],
+                        OutputConfig = new OutputConfig
+                        {
+                            Format = new JsonOutputFormat { Schema = r.Schema.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()) },
+                        },
+                        CacheControl = Cache(),
+                    },
+                }).ToList(),
+            }, cancellationToken);
+            var deadline = DateTime.UtcNow + timeout;
+            while ((string)batch.ProcessingStatus != "ended")
+            {
+                if (DateTime.UtcNow > deadline) throw new LlmException($"batch {batch.ID} did not end in time", "timeout");
+                await Task.Delay(poll, cancellationToken);
+                batch = await _client.Messages.Batches.Retrieve(batch.ID, cancellationToken: cancellationToken);
+            }
+            var results = new Dictionary<string, (JsonElement? Value, string? Error)>();
+            long input = 0, output = 0, read = 0, write = 0;
+            await foreach (var item in _client.Messages.Batches.ResultsStreaming(batch.ID, cancellationToken: cancellationToken))
+            {
+                if (!item.Result.TryPickSucceeded(out var ok))
+                {
+                    results[item.CustomID] = (null, item.Result.TryPickErrored(out _) ? "errored"
+                        : item.Result.TryPickExpired(out _) ? "expired" : "canceled");
+                    continue;
+                }
+                var u = ok.Message.Usage;
+                long r0 = u.CacheReadInputTokens ?? 0, w0 = u.CacheCreationInputTokens ?? 0;
+                (input, output, read, write) = (input + u.InputTokens + r0 + w0, output + u.OutputTokens, read + r0, write + w0);
+                var text = ok.Message.Content.Select(block => block.Value).OfType<TextBlock>().FirstOrDefault()?.Text;
+                results[item.CustomID] = Batches.Parse(text);
+            }
+            usage.Set(input, output, read, write);
+            return results;
+        });
+        return requests.Select((r, i) => found.TryGetValue($"r{i}", out var v)
+            ? new BatchItem(r.Id, v.Value, v.Error)
+            : new BatchItem(r.Id, null, "missing")).ToList();
+    }
+
     public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
         CancellationToken cancellationToken = default)
     {

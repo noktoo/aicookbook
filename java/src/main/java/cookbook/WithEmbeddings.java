@@ -34,6 +34,11 @@ public final class WithEmbeddings implements LlmClient {
     }
 
     @Override
+    public List<BatchItem> completeJsonBatch(List<BatchRequest> requests) {
+        return llm.completeJsonBatch(requests);
+    }
+
+    @Override
     public synchronized List<double[]> embed(List<String> texts) {
         if (embedder == null) embedder = makeEmbedder.get();
         return embedder.embed(texts);

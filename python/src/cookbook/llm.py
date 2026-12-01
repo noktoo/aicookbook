@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
 from collections import deque
@@ -52,9 +53,29 @@ class LlmClient(Protocol):
 
     def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]: ...
 
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]: ...
+
 
 class Embedder(Protocol):
     def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+
+def sequential_batch(llm: LlmClient, requests: list[Json]) -> list[Json]:
+    """complete_json_batch for providers without a batch API (Ollama, mock): one call after the other."""
+    out = []
+    for r in requests:
+        try:
+            out.append(
+                {"id": r["id"], "value": llm.complete_json(r["system"], r["user"], r["schema_name"], r["schema"]), "error": None}
+            )
+        except LlmError as e:
+            out.append({"id": r["id"], "value": None, "error": e.code})
+    return out
+
+
+def _batch_timing() -> tuple[float, float]:
+    """BATCH_POLL_SECONDS (default 10) and BATCH_TIMEOUT_SECONDS (default 24 h, the providers' window)."""
+    return float(os.environ.get("BATCH_POLL_SECONDS", "10")), float(os.environ.get("BATCH_TIMEOUT_SECONDS", "86400"))
 
 
 class LlmError(RuntimeError):
@@ -95,6 +116,50 @@ class AnthropicClient:
         if text is None:
             raise LlmError(f"{schema_name}: no text block in response")
         return json.loads(text)
+
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]:
+        """Message Batches API: one batch, polled until it has ended, results matched by custom_id (r0, r1, ...)."""
+        poll, timeout = _batch_timing()
+        schema_name = requests[0]["schema_name"] if requests else ""
+        logger.info("anthropic %s -> batch of %d (%s)", self._model, len(requests), schema_name)
+        with observe("anthropic", self._model, "chat", f"batch:{schema_name}") as usage:
+            batch = self._client.messages.batches.create(
+                requests=[
+                    {
+                        "custom_id": f"r{i}",
+                        "params": {
+                            "model": self._model,
+                            "max_tokens": self._max_tokens,
+                            "system": r["system"],
+                            "messages": [{"role": "user", "content": r["user"]}],
+                            "output_config": {"format": {"type": "json_schema", "schema": r["schema"]}},
+                            **_anthropic_cache(),
+                        },
+                    }
+                    for i, r in enumerate(requests)
+                ]
+            )
+            deadline = time.monotonic() + timeout
+            while batch.processing_status != "ended":
+                if time.monotonic() > deadline:
+                    raise LlmError(f"batch {batch.id} did not end within {timeout:.0f}s", code="timeout")
+                time.sleep(poll)
+                batch = self._client.messages.batches.retrieve(batch.id)
+            by_id: dict[str, Json] = {}
+            totals = [0, 0, 0, 0]
+            for item in self._client.messages.batches.results(batch.id):
+                if item.result.type != "succeeded":
+                    by_id[item.custom_id] = {"value": None, "error": item.result.type}
+                    continue
+                message = item.result.message
+                for k, v in enumerate(_anthropic_usage(message.usage)):
+                    totals[k] += v
+                text = next((b.text for b in message.content if b.type == "text"), None)
+                by_id[item.custom_id] = (
+                    {"value": json.loads(text), "error": None} if text else {"value": None, "error": "llm_error"}
+                )
+            usage.set(*totals)
+        return [{"id": r["id"], **by_id.get(f"r{i}", {"value": None, "error": "missing"})} for i, r in enumerate(requests)]
 
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         logger.info("anthropic %s -> chat (%d messages)", self._model, len(messages))
@@ -207,6 +272,75 @@ class OpenAIClient:
             raise LlmError(f"{schema_name}: empty output (status={response.status})")
         return json.loads(response.output_text)
 
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]:
+        """Batch API: a JSONL file of /v1/responses requests, one batch, polled, output file matched by custom_id."""
+        poll, timeout = _batch_timing()
+        schema_name = requests[0]["schema_name"] if requests else ""
+        logger.info("openai %s -> batch of %d (%s)", self._model, len(requests), schema_name)
+        lines = [
+            json.dumps(
+                {
+                    "custom_id": f"r{i}",
+                    "method": "POST",
+                    "url": "/v1/responses",
+                    "body": {
+                        "model": self._model,
+                        "instructions": r["system"],
+                        "input": r["user"],
+                        "text": {
+                            "format": {"type": "json_schema", "name": r["schema_name"], "schema": r["schema"], "strict": True}
+                        },
+                    },
+                }
+            )
+            for i, r in enumerate(requests)
+        ]
+        with observe("openai", self._model, "chat", f"batch:{schema_name}") as usage:
+            upload = self._client.files.create(file=("batch.jsonl", "\n".join(lines).encode()), purpose="batch")
+            batch = self._client.batches.create(input_file_id=upload.id, endpoint="/v1/responses", completion_window="24h")
+            deadline = time.monotonic() + timeout
+            while batch.status not in ("completed", "failed", "expired", "cancelled"):
+                if time.monotonic() > deadline:
+                    raise LlmError(f"batch {batch.id} did not finish within {timeout:.0f}s", code="timeout")
+                time.sleep(poll)
+                batch = self._client.batches.retrieve(batch.id)
+            by_id: dict[str, Json] = {}
+            totals = [0, 0, 0]
+            for file_id in (batch.output_file_id, batch.error_file_id):
+                if not file_id:
+                    continue
+                for line in self._client.files.content(file_id).text.splitlines():
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    response = item.get("response") or {}
+                    body = response.get("body") or {}
+                    if item.get("error") or response.get("status_code") != 200:
+                        by_id[item["custom_id"]] = {"value": None, "error": "errored"}
+                        continue
+                    u = body.get("usage") or {}
+                    totals[0] += u.get("input_tokens", 0)
+                    totals[1] += u.get("output_tokens", 0)
+                    totals[2] += (u.get("input_tokens_details") or {}).get("cached_tokens", 0)
+                    text = "".join(
+                        c.get("text", "")
+                        for o in body.get("output", [])
+                        if o.get("type") == "message"
+                        for c in o.get("content", [])
+                        if c.get("type") == "output_text"
+                    )
+                    by_id[item["custom_id"]] = (
+                        {"value": json.loads(text), "error": None} if text else {"value": None, "error": "llm_error"}
+                    )
+            usage.set(totals[0], totals[1], totals[2])
+        return [
+            {
+                "id": r["id"],
+                **by_id.get(f"r{i}", {"value": None, "error": batch.status if batch.status != "completed" else "missing"}),
+            }
+            for i, r in enumerate(requests)
+        ]
+
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         logger.info("openai %s -> chat (%d messages)", self._model, len(messages))
         kwargs: dict[str, Any] = {}
@@ -310,6 +444,9 @@ class OllamaClient:
             return json.loads(message["content"])
         except json.JSONDecodeError as e:
             raise LlmError(f"{schema_name}: output is not JSON") from e
+
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]:
+        return sequential_batch(self, requests)  # no batch API; local models cost nothing per token anyway
 
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         logger.info("ollama %s -> chat (%d messages)", self._model, len(messages))
@@ -488,6 +625,9 @@ class WithEmbeddings:
     def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
         return self._llm.stream_text(system, messages)
 
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]:
+        return self._llm.complete_json_batch(requests)
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         if self._embedder is None:
             self._embedder = self._make_embedder()
@@ -518,6 +658,10 @@ class MockClient:
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         self.calls.append((schema_name, system, user))
         return self._next(schema_name)
+
+    def complete_json_batch(self, requests: list[Json]) -> list[Json]:
+        """Replays like complete_json, request by request (so batch and non-batch runs share fixtures)."""
+        return sequential_batch(self, requests)
 
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         self.calls.append(("chat", system, json.loads(json.dumps(messages))))

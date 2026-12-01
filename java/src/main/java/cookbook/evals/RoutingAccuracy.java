@@ -1,6 +1,7 @@
 package cookbook.evals;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 
 import cookbook.LlmClient;
 import cookbook.Recipe;
@@ -26,7 +27,7 @@ public final class RoutingAccuracy {
 
     public record EvalCase(String id, EvalCaseInput input, String expected) {}
 
-    public record EvalInput(List<EvalCase> cases) {}
+    public record EvalInput(List<EvalCase> cases, Boolean batch) {}
 
     public record LabelScore(Double precision, Double recall, int support) {}
 
@@ -71,15 +72,41 @@ public final class RoutingAccuracy {
 
         // Sequential on purpose: deterministic order for the mock, gentle on rate limits
         List<Outcome> outcomes = new ArrayList<>();
-        for (EvalCase evalCase : cases) {
-            CalendarRequestType route =
-                    llm.ask(
-                            target,
-                            system,
-                            evalCase.input().userInput(),
-                            config.targetSchema(),
-                            CalendarRequestType.class);
-            outcomes.add(new Outcome(evalCase, route));
+        if (Boolean.TRUE.equals(input.batch())) {
+            // Batch API: about half the price, results within 24 h; for large golden sets and
+            // nightly runs
+            JsonNode schema = target.schema(config.targetSchema());
+            List<LlmClient.BatchItem> items =
+                    llm.completeJsonBatch(
+                            cases.stream()
+                                    .map(
+                                            c ->
+                                                    new LlmClient.BatchRequest(
+                                                            c.id(),
+                                                            system,
+                                                            c.input().userInput(),
+                                                            config.targetSchema(),
+                                                            schema))
+                                    .toList());
+            for (int i = 0; i < cases.size(); i++) {
+                LlmClient.BatchItem item = items.get(i);
+                CalendarRequestType route =
+                        item.value() != null
+                                ? Recipe.JSON.convertValue(item.value(), CalendarRequestType.class)
+                                : new CalendarRequestType("error:" + item.error(), 0, "");
+                outcomes.add(new Outcome(cases.get(i), route));
+            }
+        } else {
+            for (EvalCase evalCase : cases) {
+                CalendarRequestType route =
+                        llm.ask(
+                                target,
+                                system,
+                                evalCase.input().userInput(),
+                                config.targetSchema(),
+                                CalendarRequestType.class);
+                outcomes.add(new Outcome(evalCase, route));
+            }
         }
 
         long correct = outcomes.stream().filter(Outcome::correct).count();

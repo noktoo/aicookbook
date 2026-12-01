@@ -72,6 +72,14 @@ public final class MockLlmClient implements LlmClient {
         return Recipe.JSON.convertValue(next("chat"), Chat.Turn.class);
     }
 
+    /**
+     * Replays like completeJson, request by request (so batch and non-batch runs share fixtures).
+     */
+    @Override
+    public List<BatchItem> completeJsonBatch(List<BatchRequest> requests) {
+        return LlmClient.sequentialBatch(this, requests);
+    }
+
     /** Replays mock.stream: one array of text chunks per call. */
     @Override
     public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {

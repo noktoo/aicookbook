@@ -23,11 +23,27 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
     schema = target.schema(config["target_schema"])
     cases = input.get("cases") or recipe.json("golden-set.json")
 
-    # Sequential on purpose: deterministic order for the mock, gentle on rate limits
     results = []
-    for case in cases:
-        route = llm.complete_json(system, case["input"]["user_input"], config["target_schema"], schema)
-        results.append((case, route["request_type"], route["confidence_score"]))
+    if input.get("batch"):
+        # Batch API: about half the price, results within 24 h; for large golden sets and nightly runs
+        requests = [
+            {
+                "id": c["id"],
+                "system": system,
+                "user": c["input"]["user_input"],
+                "schema_name": config["target_schema"],
+                "schema": schema,
+            }
+            for c in cases
+        ]
+        for case, item in zip(cases, llm.complete_json_batch(requests), strict=True):
+            route = item["value"] or {"request_type": f"error:{item['error']}", "confidence_score": 0.0}
+            results.append((case, route["request_type"], route["confidence_score"]))
+    else:
+        # Sequential on purpose: deterministic order for the mock, gentle on rate limits
+        for case in cases:
+            route = llm.complete_json(system, case["input"]["user_input"], config["target_schema"], schema)
+            results.append((case, route["request_type"], route["confidence_score"]))
 
     correct = sum(1 for case, predicted, _ in results if predicted == case["expected"])
     per_label = {}

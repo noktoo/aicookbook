@@ -18,6 +18,8 @@ export interface EvalCase {
 }
 export interface EvalInput {
   cases?: EvalCase[];
+  /** Use the provider batch API (completeJsonBatch). */
+  batch?: boolean;
 }
 export interface LabelScore {
   precision: number | null;
@@ -43,11 +45,26 @@ export async function run(llm: LlmClient, input: EvalInput): Promise<EvalResult>
   const schema = target.schema(config.target_schema);
   const cases = input.cases?.length ? input.cases : recipe.json<EvalCase[]>("golden-set.json");
 
-  // Sequential on purpose: deterministic order for the mock, gentle on rate limits
   const results: { case: EvalCase; predicted: string; confidence: number }[] = [];
-  for (const c of cases) {
-    const route = await llm.completeJson(system, c.input.user_input, config.target_schema, schema);
-    results.push({ case: c, predicted: route.request_type as string, confidence: route.confidence_score as number });
+  if (input.batch) {
+    // Batch API: about half the price, results within 24 h; for large golden sets and nightly runs
+    const items = await llm.completeJsonBatch(
+      cases.map((c) => ({ id: c.id, system, user: c.input.user_input, schema_name: config.target_schema, schema })),
+    );
+    items.forEach((item, i) => {
+      const route = item.value ?? { request_type: `error:${item.error}`, confidence_score: 0 };
+      results.push({
+        case: cases[i]!,
+        predicted: route.request_type as string,
+        confidence: route.confidence_score as number,
+      });
+    });
+  } else {
+    // Sequential on purpose: deterministic order for the mock, gentle on rate limits
+    for (const c of cases) {
+      const route = await llm.completeJson(system, c.input.user_input, config.target_schema, schema);
+      results.push({ case: c, predicted: route.request_type as string, confidence: route.confidence_score as number });
+    }
   }
 
   const correct = results.filter((r) => r.predicted === r.case.expected).length;
