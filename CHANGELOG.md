@@ -7,6 +7,7 @@ Every PR adds a line under **Unreleased**. On release the section is renamed to 
 ## Unreleased
 
 - Changelog: an Unreleased section that every PR updates
+- README: Kotlin column in the recipe tables (native ports and recipes run through the Java implementation)
 
 ## 0.2.0 (2026-12-01)
 

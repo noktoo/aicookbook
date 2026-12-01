@@ -27,51 +27,53 @@ angular/                      UI client for the HTTP contract (no API keys in th
 
 ## Recipes
 
-| Recipe | Pattern | Python | TS | C# | Java |
-|--------|---------|:------:|:--:|:--:|:----:|
-| [01 · Prompt chaining](recipes/workflows/01-prompt-chaining) | fixed steps + gate | ✅ | ✅ | ✅ | ✅ |
-| [02 · Routing](recipes/workflows/02-routing) | classify, then specialised handler | ✅ | ✅ | ✅ | ✅ |
-| [03 · Parallelization](recipes/workflows/03-parallelization) | concurrent guardrails | ✅ | ✅ | ✅ | ✅ |
-| [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ |
-| [05 · Evaluator–optimizer](recipes/workflows/05-evaluator-optimizer) | generate, check (code first, then LLM), revise | ✅ | ✅ | ✅ | ✅ |
+✅ implemented and fixture-tested in that language. ☕ Kotlin runs the recipe through the Java implementation (`kotlin/` CLI: `recipe <id>`); the Kotlin-native ports (✅) show what Kotlin adds: sealed types, `Flow`. Every recipe also runs in the Angular UI against any of the four servers.
 
-| Building block | Shows | Python | TS | C# | Java |
-|----------------|-------|:------:|:--:|:--:|:----:|
-| [01 · Intelligence](recipes/building-blocks/01-intelligence) | one plain LLM call | ✅ | ✅ | ✅ | ✅ |
-| [02 · Memory](recipes/building-blocks/02-memory) | stateless model, app-managed history | ✅ | ✅ | ✅ | ✅ |
-| [03 · Tools](recipes/building-blocks/03-tools) | tool calls executed by code in a bounded loop | ✅ | ✅ | ✅ | ✅ |
-| [04 · Validation](recipes/building-blocks/04-validation) | schema plus semantic checks, repair attempt | ✅ | ✅ | ✅ | ✅ |
-| [05 · Control](recipes/building-blocks/05-control) | LLM classifies, code decides | ✅ | ✅ | ✅ | ✅ |
-| [06 · Recovery](recipes/building-blocks/06-recovery) | retry with backoff, degrade, fall back | ✅ | ✅ | ✅ | ✅ |
-| [07 · Feedback](recipes/building-blocks/07-feedback) | asynchronous human approval | ✅ | ✅ | ✅ | ✅ |
-| [08 · Streaming](recipes/building-blocks/08-streaming) | the answer as text deltas, SSE to the UI | ✅ | ✅ | ✅ | ✅ |
+| Recipe | Pattern | Python | TS | C# | Java | Kotlin |
+|--------|---------|:------:|:--:|:--:|:----:|:------:|
+| [01 · Prompt chaining](recipes/workflows/01-prompt-chaining) | fixed steps + gate | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [02 · Routing](recipes/workflows/02-routing) | classify, then specialised handler | ✅ | ✅ | ✅ | ✅ | ✅ |
+| [03 · Parallelization](recipes/workflows/03-parallelization) | concurrent guardrails | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [04 · Orchestrator–workers](recipes/workflows/04-orchestrator-workers) | runtime planning, workers, reviewer | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [05 · Evaluator–optimizer](recipes/workflows/05-evaluator-optimizer) | generate, check (code first, then LLM), revise | ✅ | ✅ | ✅ | ✅ | ☕ |
 
-| MCP | Shows | Python | TS | C# | Java |
-|-----|-------|:------:|:--:|:--:|:----:|
-| [Support server](recipes/mcp/support-server) | MCP server with two tools, idiomatic per SDK | ✅ | ✅ | ✅ | ✅ |
-| [Agent](recipes/mcp/agent) | discovers MCP tools and bridges them into the tool loop; works with any language's server | ✅ | ✅ | ✅ | ✅ |
+| Building block | Shows | Python | TS | C# | Java | Kotlin |
+|----------------|-------|:------:|:--:|:--:|:----:|:------:|
+| [01 · Intelligence](recipes/building-blocks/01-intelligence) | one plain LLM call | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [02 · Memory](recipes/building-blocks/02-memory) | stateless model, app-managed history | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [03 · Tools](recipes/building-blocks/03-tools) | tool calls executed by code in a bounded loop | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [04 · Validation](recipes/building-blocks/04-validation) | schema plus semantic checks, repair attempt | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [05 · Control](recipes/building-blocks/05-control) | LLM classifies, code decides | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [06 · Recovery](recipes/building-blocks/06-recovery) | retry with backoff, degrade, fall back | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [07 · Feedback](recipes/building-blocks/07-feedback) | asynchronous human approval | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [08 · Streaming](recipes/building-blocks/08-streaming) | the answer as text deltas, SSE to the UI | ✅ | ✅ | ✅ | ✅ | ✅ |
 
-| Agents | Shows | Python | TS | C# | Java |
-|--------|-------|:------:|:--:|:--:|:----:|
-| [Overview](recipes/agents) | the five levels of agent complexity, mapped to the recipes | | | | |
-| [Agent harness](recipes/agents/harness) | runtime with files and APIs, policy hooks in code, budgets, validated report | ✅ | ✅ | ✅ | ✅ |
-| [Multi-agent](recipes/agents/multi-agent) | orchestrator delegates to specialists with isolated contexts and least-privilege tools | ✅ | ✅ | ✅ | ✅ |
+| MCP | Shows | Python | TS | C# | Java | Kotlin |
+|-----|-------|:------:|:--:|:--:|:----:|:------:|
+| [Support server](recipes/mcp/support-server) | MCP server with two tools, idiomatic per SDK | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Agent](recipes/mcp/agent) | discovers MCP tools and bridges them into the tool loop; works with any language's server | ✅ | ✅ | ✅ | ✅ | ☕ |
 
-| Context | Shows | Python | TS | C# | Java |
-|---------|-------|:------:|:--:|:--:|:----:|
-| [Web research](recipes/context/web-research) | handbook + web search + page fetch; domain allowlist in code, citations checked against what was fetched | ✅ | ✅ | ✅ | ✅ |
-| [Untrusted content](recipes/context/untrusted-content) | prompt-injection defence in layers: patterns in code, LLM screen, escaped data tags, no tools, output guard for links | ✅ | ✅ | ✅ | ✅ |
+| Agents | Shows | Python | TS | C# | Java | Kotlin |
+|--------|-------|:------:|:--:|:--:|:----:|:------:|
+| [Overview](recipes/agents) | the five levels of agent complexity, mapped to the recipes | | | | | |
+| [Agent harness](recipes/agents/harness) | runtime with files and APIs, policy hooks in code, budgets, validated report | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Multi-agent](recipes/agents/multi-agent) | orchestrator delegates to specialists with isolated contexts and least-privilege tools | ✅ | ✅ | ✅ | ✅ | ☕ |
 
-| Eval | Measures | Python | TS | C# | Java |
-|------|----------|:------:|:--:|:--:|:----:|
-| [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
-| [Retrieval quality](recipes/evals/retrieval-quality) | every stage of hybrid retrieval (Recall@10, MRR@10, NDCG@10) | ✅ | ✅ | ✅ | ✅ |
-| [Agent trajectory](recipes/evals/agent-trajectory) | how the agent harness got there: tool order, forbidden tools, budget, outcome per scenario | ✅ | ✅ | ✅ | ✅ |
+| Context | Shows | Python | TS | C# | Java | Kotlin |
+|---------|-------|:------:|:--:|:--:|:----:|:------:|
+| [Web research](recipes/context/web-research) | handbook + web search + page fetch; domain allowlist in code, citations checked against what was fetched | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Untrusted content](recipes/context/untrusted-content) | prompt-injection defence in layers: patterns in code, LLM screen, escaped data tags, no tools, output guard for links | ✅ | ✅ | ✅ | ✅ | ☕ |
 
-| Knowledge | Shows | Python | TS | C# | Java |
-|-----------|-------|:------:|:--:|:--:|:----:|
-| [Agentic RAG](recipes/knowledge/agentic-rag) | the model searches files with `list_files`, `grep`, `read_file`; citations verified in code | ✅ | ✅ | ✅ | ✅ |
-| [Hybrid retrieval](recipes/knowledge/hybrid-retrieval) | BM25 + embeddings, Reciprocal Rank Fusion, LLM reranker; structure-aware chunking | ✅ | ✅ | ✅ | ✅ |
+| Eval | Measures | Python | TS | C# | Java | Kotlin |
+|------|----------|:------:|:--:|:--:|:----:|:------:|
+| [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Retrieval quality](recipes/evals/retrieval-quality) | every stage of hybrid retrieval (Recall@10, MRR@10, NDCG@10) | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Agent trajectory](recipes/evals/agent-trajectory) | how the agent harness got there: tool order, forbidden tools, budget, outcome per scenario | ✅ | ✅ | ✅ | ✅ | ☕ |
+
+| Knowledge | Shows | Python | TS | C# | Java | Kotlin |
+|-----------|-------|:------:|:--:|:--:|:----:|:------:|
+| [Agentic RAG](recipes/knowledge/agentic-rag) | the model searches files with `list_files`, `grep`, `read_file`; citations verified in code | ✅ | ✅ | ✅ | ✅ | ☕ |
+| [Hybrid retrieval](recipes/knowledge/hybrid-retrieval) | BM25 + embeddings, Reciprocal Rank Fusion, LLM reranker; structure-aware chunking | ✅ | ✅ | ✅ | ✅ | ☕ |
 
 
 ## Providers
