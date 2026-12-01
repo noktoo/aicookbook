@@ -18,6 +18,8 @@ from __future__ import annotations
 import json
 import logging
 import os
+import urllib.error
+import urllib.request
 from collections import deque
 from typing import Any, Protocol
 
@@ -27,7 +29,8 @@ Json = dict[str, Any]
 Message = dict[str, Any]
 Turn = dict[str, Any]
 
-DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-5.4-mini"}
+DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-5.4-mini", "ollama": "qwen3:8b"}
+DEFAULT_OLLAMA_HOST = "http://localhost:11434"
 RETRYABLE_CODES = {"overloaded", "rate_limited", "timeout"}
 
 
@@ -183,6 +186,123 @@ def _to_openai(messages: list[Message]) -> list[Json]:
     return out
 
 
+class OllamaClient:
+    """Local models via Ollama's native /api/chat: JSON schema in `format`, function tools. Plain HTTP, no SDK."""
+
+    def __init__(self, model: str | None = None, host: str | None = None, timeout: float = 300.0) -> None:
+        self._model = model or DEFAULT_MODELS["ollama"]
+        self._host = _ollama_host(host or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST)
+        self._api_key = os.environ.get("OLLAMA_API_KEY")  # only for ollama.com, a local server needs none
+        self._timeout = timeout
+        self._think = _ollama_think(os.environ.get("OLLAMA_THINK"))
+        self._call_ids = 0
+
+    def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
+        logger.info("ollama %s -> %s", self._model, schema_name)
+        message = self._post({
+            "model": self._model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "format": schema,
+            "stream": False,
+        }, schema_name)
+        if not message.get("content"):
+            raise LlmError(f"{schema_name}: empty output")
+        try:
+            return json.loads(message["content"])
+        except json.JSONDecodeError as e:
+            raise LlmError(f"{schema_name}: output is not JSON") from e
+
+    def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
+        logger.info("ollama %s -> chat (%d messages)", self._model, len(messages))
+        body: Json = {
+            "model": self._model,
+            "messages": [{"role": "system", "content": system}, *_to_ollama(messages)],
+            "stream": False,
+        }
+        if tools:
+            body["tools"] = [
+                {"type": "function", "function": {
+                    "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
+                for t in tools
+            ]
+        message = self._post(body, "chat")
+        calls = []
+        for call in message.get("tool_calls") or []:
+            # Ollama's tool calls carry no id; the neutral format needs one to pair results with calls
+            self._call_ids += 1
+            function = call["function"]
+            arguments = function.get("arguments") or {}
+            if isinstance(arguments, str):
+                arguments = json.loads(arguments)
+            calls.append({"id": f"ollama_call_{self._call_ids}", "name": function["name"], "arguments": arguments})
+        return {"text": message.get("content") or None, "tool_calls": calls}
+
+    def _post(self, body: Json, what: str) -> Json:
+        if self._think is not None:
+            body["think"] = self._think
+        headers = {"content-type": "application/json"}
+        if self._api_key:
+            headers["authorization"] = f"Bearer {self._api_key}"
+        request = urllib.request.Request(f"{self._host}/api/chat", json.dumps(body).encode(), headers, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=self._timeout) as response:
+                payload = json.loads(response.read())
+        except urllib.error.HTTPError as e:
+            raise _ollama_http_error(e.code, e.read().decode("utf-8", "replace"), self._model) from e
+        except TimeoutError as e:
+            raise LlmError(f"{what}: Ollama timed out after {self._timeout}s", code="timeout", retryable=True) from e
+        except urllib.error.URLError as e:
+            if isinstance(e.reason, TimeoutError):
+                raise LlmError(f"{what}: Ollama timed out", code="timeout", retryable=True) from e
+            raise LlmError(f"Ollama not reachable at {self._host} (is `ollama serve` running?)", code="unreachable") from e
+        if payload.get("done_reason") == "length":
+            raise LlmError(f"{what}: output hit the length limit", code="max_tokens")
+        return payload.get("message") or {}
+
+
+def _ollama_think(value: str | None) -> bool | str | None:
+    """OLLAMA_THINK: unset = model default, true/false, or a model-defined level such as "low"."""
+    if not value:
+        return None
+    return {"true": True, "false": False}.get(value.lower(), value)
+
+
+def _ollama_host(host: str) -> str:
+    host = host.rstrip("/")
+    return host if host.startswith(("http://", "https://")) else f"http://{host}"
+
+
+def _ollama_http_error(status: int, text: str, model: str) -> LlmError:
+    try:
+        detail = json.loads(text).get("error", text)
+    except (json.JSONDecodeError, AttributeError):
+        detail = text
+    if status == 404:
+        return LlmError(f"Ollama: {detail} (try `ollama pull {model}`)", code="model_not_found")
+    if status == 429:
+        return LlmError(f"Ollama: {detail}", code="rate_limited", retryable=True)
+    if status >= 500:
+        return LlmError(f"Ollama: {detail}", code="overloaded", retryable=True)
+    return LlmError(f"Ollama: HTTP {status}: {detail}", code=f"http_{status}")
+
+
+def _to_ollama(messages: list[Message]) -> list[Json]:
+    """Neutral messages -> Ollama: tool calls as {function: {name, arguments}}, tool results carry the tool's name."""
+    out: list[Json] = []
+    names: dict[str, str] = {}
+    for message in messages:
+        if message["role"] == "tool":
+            out.append({"role": "tool", "content": message["content"],
+                        "tool_name": names.get(message["tool_call_id"], "")})
+        elif message.get("tool_calls"):
+            names = {c["id"]: c["name"] for c in message["tool_calls"]}
+            out.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": [
+                {"function": {"name": c["name"], "arguments": c["arguments"]}} for c in message["tool_calls"]]})
+        else:
+            out.append({"role": message["role"], "content": message["content"]})
+    return out
+
+
 class MockClient:
     """Replays canned responses: by schema name for complete_json, under "chat" for chat.
 
@@ -222,4 +342,6 @@ def create_client(provider: str | None = None, model: str | None = None) -> LlmC
         return AnthropicClient(model)
     if provider == "openai":
         return OpenAIClient(model)
-    raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use anthropic or openai; mock is for tests)")
+    if provider == "ollama":
+        return OllamaClient(model)
+    raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use anthropic, openai or ollama; mock is for tests)")

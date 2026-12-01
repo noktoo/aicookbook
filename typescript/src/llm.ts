@@ -27,7 +27,8 @@ export class LlmError extends Error {
   }
 }
 
-export const DEFAULT_MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-5.4-mini" } as const;
+export const DEFAULT_MODELS = { anthropic: "claude-sonnet-5-5", openai: "gpt-5.4-mini", ollama: "qwen3:8b" } as const;
+export const DEFAULT_OLLAMA_HOST = "http://localhost:11434";
 
 const hasToolCalls = (m: Message): m is Extract<Message, { tool_calls: ToolCall[] }> =>
   "tool_calls" in m && m.tool_calls.length > 0;
@@ -166,6 +167,140 @@ function toOpenAI(messages: Message[]): OpenAI.Responses.ResponseInputItem[] {
   return out;
 }
 
+/** Local models via Ollama's native /api/chat: JSON schema in `format`, function tools. Plain HTTP, no SDK. */
+export class OllamaClient implements LlmClient {
+  private readonly host: string;
+  private readonly apiKey = process.env.OLLAMA_API_KEY; // only for ollama.com, a local server needs none
+  // OLLAMA_THINK: unset = model default, true/false, or a model-defined level such as "low"
+  private readonly think = ollamaThink(process.env.OLLAMA_THINK);
+  private callIds = 0;
+
+  constructor(
+    private readonly model: string = DEFAULT_MODELS.ollama,
+    host: string = process.env.OLLAMA_HOST || DEFAULT_OLLAMA_HOST,
+    private readonly timeoutMs = 300_000,
+  ) {
+    const trimmed = host.replace(/\/+$/, "");
+    this.host = /^https?:\/\//.test(trimmed) ? trimmed : `http://${trimmed}`;
+  }
+
+  async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
+    console.info(`ollama ${this.model} -> ${schemaName}`);
+    const message = await this.post(
+      {
+        model: this.model,
+        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        format: schema,
+        stream: false,
+      },
+      schemaName,
+    );
+    if (!message.content) throw new LlmError(`${schemaName}: empty output`);
+    try {
+      return JSON.parse(message.content) as Json;
+    } catch {
+      throw new LlmError(`${schemaName}: output is not JSON`);
+    }
+  }
+
+  async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
+    console.info(`ollama ${this.model} -> chat (${messages.length} messages)`);
+    const body: Json = {
+      model: this.model,
+      messages: [{ role: "system", content: system }, ...toOllama(messages)],
+      stream: false,
+    };
+    if (tools?.length) {
+      body.tools = tools.map((t) => ({
+        type: "function",
+        function: { name: t.name, description: t.description, parameters: t.input_schema },
+      }));
+    }
+    const message = await this.post(body, "chat");
+    // Ollama's tool calls carry no id; the neutral format needs one to pair results with calls
+    const toolCalls: ToolCall[] = (message.tool_calls ?? []).map((call) => {
+      const args = call.function.arguments ?? {};
+      return {
+        id: `ollama_call_${++this.callIds}`,
+        name: call.function.name,
+        arguments: (typeof args === "string" ? JSON.parse(args) : args) as Json,
+      };
+    });
+    return { text: message.content || null, tool_calls: toolCalls };
+  }
+
+  private async post(body: Json, what: string): Promise<OllamaMessage> {
+    if (this.think !== undefined) body.think = this.think;
+    const headers: Record<string, string> = { "content-type": "application/json" };
+    if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
+    let response: Response;
+    try {
+      response = await fetch(`${this.host}/api/chat`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      });
+    } catch (e) {
+      const name = (e as Error).name;
+      if (name === "TimeoutError" || name === "AbortError") {
+        throw new LlmError(`${what}: Ollama timed out after ${this.timeoutMs / 1000}s`, "timeout", true);
+      }
+      throw new LlmError(`Ollama not reachable at ${this.host} (is \`ollama serve\` running?)`, "unreachable");
+    }
+    const text = await response.text();
+    if (!response.ok) throw ollamaHttpError(response.status, text, this.model);
+    const payload = JSON.parse(text) as { message?: OllamaMessage; done_reason?: string };
+    if (payload.done_reason === "length") throw new LlmError(`${what}: output hit the length limit`, "max_tokens");
+    return payload.message ?? {};
+  }
+}
+
+interface OllamaMessage {
+  content?: string;
+  tool_calls?: { function: { name: string; arguments?: Json | string } }[];
+}
+
+function ollamaThink(value: string | undefined): boolean | string | undefined {
+  if (!value) return undefined;
+  const lower = value.toLowerCase();
+  return lower === "true" ? true : lower === "false" ? false : value;
+}
+
+function ollamaHttpError(status: number, text: string, model: string): LlmError {
+  let detail = text;
+  try {
+    detail = (JSON.parse(text) as { error?: string }).error ?? text;
+  } catch {
+    // not JSON: keep the raw text
+  }
+  if (status === 404) return new LlmError(`Ollama: ${detail} (try \`ollama pull ${model}\`)`, "model_not_found");
+  if (status === 429) return new LlmError(`Ollama: ${detail}`, "rate_limited", true);
+  if (status >= 500) return new LlmError(`Ollama: ${detail}`, "overloaded", true);
+  return new LlmError(`Ollama: HTTP ${status}: ${detail}`, `http_${status}`);
+}
+
+/** Neutral messages -> Ollama: tool calls as { function: { name, arguments } }, tool results carry the tool's name. */
+function toOllama(messages: Message[]): Json[] {
+  const out: Json[] = [];
+  let names = new Map<string, string>();
+  for (const m of messages) {
+    if (m.role === "tool") {
+      out.push({ role: "tool", content: m.content, tool_name: names.get(m.tool_call_id) ?? "" });
+    } else if (hasToolCalls(m)) {
+      names = new Map(m.tool_calls.map((c) => [c.id, c.name]));
+      out.push({
+        role: "assistant",
+        content: m.content ?? "",
+        tool_calls: m.tool_calls.map((c) => ({ function: { name: c.name, arguments: c.arguments } })),
+      });
+    } else {
+      out.push({ role: m.role, content: m.content ?? "" });
+    }
+  }
+  return out;
+}
+
 /**
  * Replays canned responses: by schema name for completeJson, under "chat" for chat.
  * An array is replayed item by item. An item { "$error": code } throws LlmError(code);
@@ -212,7 +347,9 @@ export function createClient(
       return new AnthropicClient(model);
     case "openai":
       return new OpenAIClient(model);
+    case "ollama":
+      return new OllamaClient(model);
     default:
-      throw new Error(`Unknown LLM_PROVIDER '${provider}' (use anthropic or openai; mock is for tests)`);
+      throw new Error(`Unknown LLM_PROVIDER '${provider}' (use anthropic, openai or ollama; mock is for tests)`);
   }
 }

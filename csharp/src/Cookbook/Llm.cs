@@ -46,6 +46,7 @@ public static class LlmClients
 {
     public const string DefaultAnthropicModel = "claude-sonnet-5-5";
     public const string DefaultOpenAIModel = "gpt-5.4-mini";
+    public const string DefaultOllamaModel = "qwen3:8b";
 
     public static ILlmClient Create(string? provider = null, string? model = null)
     {
@@ -55,7 +56,8 @@ public static class LlmClients
         {
             "anthropic" => new AnthropicLlmClient(model ?? DefaultAnthropicModel),
             "openai" => new OpenAILlmClient(model ?? DefaultOpenAIModel),
-            _ => throw new ArgumentException($"Unknown LLM_PROVIDER '{provider}' (use anthropic or openai; mock is for tests)"),
+            "ollama" => new OllamaLlmClient(model ?? DefaultOllamaModel),
+            _ => throw new ArgumentException($"Unknown LLM_PROVIDER '{provider}' (use anthropic, openai or ollama; mock is for tests)"),
         };
     }
 
