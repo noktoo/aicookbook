@@ -2,7 +2,7 @@
 
 from cookbook.agents import harness, multi_agent
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, streaming, tools, validation
-from cookbook.context import web_research
+from cookbook.context import untrusted_content, web_research
 from cookbook.evals import retrieval_quality, routing_accuracy
 from cookbook.knowledge import agentic_rag, hybrid_retrieval
 from cookbook.mcp import agent as mcp_agent
@@ -30,6 +30,7 @@ WORKFLOWS = {
     "agent-harness": harness.run,
     "agent-multi-agent": multi_agent.run,
     "ctx-web-research": web_research.run,
+    "ctx-untrusted-content": untrusted_content.run,
 }
 
 

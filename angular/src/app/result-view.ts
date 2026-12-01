@@ -54,6 +54,31 @@ const isScalar = (v: unknown) => v === null || ['string', 'number', 'boolean'].i
       </ol>
     }
 
+    @if (quarantined().length) {
+      <h3>Quarantined sources</h3>
+      <ul class="quarantine">
+        @for (q of quarantined(); track q.id) {
+          <li>
+            <code>{{ q.id }}</code>
+            @for (reason of q.reasons; track reason) {
+              <span class="badge" data-kind="blocked">{{ reason }}</span>
+            }
+          </li>
+        }
+      </ul>
+    }
+
+    @if (unverifiedLinks().length) {
+      <h3>Blocked links</h3>
+      <ul>
+        @for (link of unverifiedLinks(); track link) {
+          <li>
+            <code>{{ link }}</code>
+          </li>
+        }
+      </ul>
+    }
+
     @if (report().length) {
       <h3>Report</h3>
       <dl class="report">
@@ -244,6 +269,21 @@ export class ResultView {
           : String(c['ref'] ?? c['source'] ?? ''),
       quote: String(c['quote'] ?? ''),
     }));
+  });
+
+  /** quarantined: [{ id, reasons }] (untrusted-content recipe). */
+  protected readonly quarantined = computed(() => {
+    const list = this.obj()['quarantined'];
+    if (!Array.isArray(list)) return [];
+    return list.filter(isObj).map((q) => ({
+      id: String(q['id'] ?? '?'),
+      reasons: Array.isArray(q['reasons']) ? q['reasons'].map(String) : [],
+    }));
+  });
+
+  protected readonly unverifiedLinks = computed(() => {
+    const list = this.obj()['unverified_links'];
+    return Array.isArray(list) ? list.map(String) : [];
   });
 
   /** Scalar fields of a report object, nested objects flattened one level (e.g. customer_email.subject). */

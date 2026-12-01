@@ -64,7 +64,7 @@ Rule of thumb: use the simplest pattern that solves the task. Every extra LLM ca
 
 Use the **OWASP Top 10 for LLM Applications (2025)** as your checklist. Prompt injection (LLM01) is still #1. Other entries include sensitive information disclosure, improper output handling, excessive agency, system prompt leakage and unbounded consumption.
 
-- **Prompt injection is not solved by prompts.** An LLM guardrail (recipe 03) is one layer. The security boundary is what the model is *allowed to do*: least-privilege tools, allow-lists, no secrets in prompts.
+- **Prompt injection is not solved by prompts.** An LLM guardrail (recipe 03) is one layer. The security boundary is what the model is *allowed to do*: least-privilege tools, allow-lists, no secrets in prompts. [Untrusted content](../recipes/context/untrusted-content) shows the layers for indirect injection (retrieved documents, web pages, emails): pattern tripwires, a screening call, escaped data tags, an answer step without tools and an output guard for links.
 - **Treat model output as untrusted input.** Validate it against the schema (done here), escape it before rendering HTML, and never pass it unchecked to SQL, shells or URLs.
 - **Human approval for side effects** (payments, emails, deletions), especially in agentic flows (excessive agency).
 - **Unbounded consumption**: per-user rate limits, request-size limits and spend alerts on the backend (see ADR 0005).

@@ -34,6 +34,7 @@ public static class Registry
             ["agent-harness"] = Wrap<Agents.AgentTaskInput, Agents.HarnessResult>(Agents.Harness.RunAsync),
             ["agent-multi-agent"] = Wrap<Agents.AgentTaskInput, Agents.MultiAgentResult>(Agents.MultiAgent.RunAsync),
             ["ctx-web-research"] = Wrap<Context.WebResearchInput, Context.WebResearchResult>(Context.WebResearch.RunAsync),
+            ["ctx-untrusted-content"] = Wrap<Context.UntrustedInput, Context.UntrustedResult>(Context.UntrustedContent.RunAsync),
         };
 
     /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, ctx-* -> context/*, else workflows/*.</summary>
