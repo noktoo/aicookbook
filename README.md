@@ -1,6 +1,6 @@
 # Polyglot AI Cookbook
 
-LLM patterns as **language-neutral recipes**, each implemented in Python, TypeScript, C# and Java, plus an Angular UI. Based on [daveebbelaar/ai-cookbook](https://github.com/daveebbelaar/ai-cookbook) (MIT).
+LLM patterns as **language-neutral recipes**, each implemented in Python, TypeScript, C# and Java, plus Kotlin examples and an Angular UI. Based on [daveebbelaar/ai-cookbook](https://github.com/daveebbelaar/ai-cookbook) (MIT).
 
 The idea: prompts, JSON schemas, thresholds and test cases live **once** in `recipes/`. Every language loads them at runtime and runs the same fixture tests. That keeps the ports identical in behaviour instead of slowly drifting apart.
 
@@ -21,6 +21,7 @@ python/                       reference implementation (uv, pytest)
 typescript/                   Node implementation + HTTP server for the UI (vitest)
 csharp/                       .NET 10 implementation (xUnit v3)
 java/                         Java 21 implementation (Maven, JUnit 5)
+kotlin/                       Kotlin on top of the Java implementation: Flow streaming, idiomatic routing port
 angular/                      UI client for the HTTP contract (no API keys in the browser)
 ```
 
@@ -118,7 +119,21 @@ dotnet run --project src/Cookbook -- 03-parallelization
 # Java
 cd java && mvn verify
 mvn -q compile exec:java -Dexec.args="04-orchestrator-workers"
+
+# Kotlin (uses the Java implementation)
+cd kotlin && mvn -f ../java install -DskipTests && mvn verify
 ```
+
+## What is not ported, and where to look
+
+The original also has examples that demonstrate one library or one vendor product rather than a pattern. They are not ported, because the library is the point:
+
+| Original | Instead |
+|----------|---------|
+| `knowledge/docling`: PDF/DOCX/HTML to structured text, chunking, embedding | Use [Docling](https://github.com/docling-project/docling) directly (Python, CLI, or [docling-serve](https://github.com/docling-project/docling-serve) over HTTP; [docling-java](https://github.com/docling-project/docling-java) for the JVM). Its chunks can feed [hybrid retrieval](recipes/knowledge/hybrid-retrieval). |
+| `knowledge/mem0`: long-term user memory (cloud, OSS, Docker) | Use [Mem0](https://github.com/mem0ai/mem0) (Python and TypeScript SDKs, REST for other languages). The pattern underneath, the application owns and passes the memory, is in [02 · Memory](recipes/building-blocks/02-memory). |
+| `models/*`: provider feature tours (OpenAI endpoints, Assistants, Whisper …) | The provider cookbooks in [docs/official-cookbooks.md](docs/official-cookbooks.md). |
+| `mcp/servers/youtube`, `roadmaps`, `tools/uv-guide` | Out of scope. |
 
 ## Adding a recipe
 
@@ -158,3 +173,4 @@ For the official example collections per language (Anthropic, OpenAI, Spring AI,
 | Angular | build + component tests |
 | Java | compiled and tested in CI (fixtures, MCP over stdio) |
 | C# | compiled and tested in CI (fixtures, MCP in-process) |
+| Kotlin | compiled and tested in CI against the Java build (shared fixtures) |
