@@ -31,7 +31,7 @@ import java.util.stream.Stream;
  */
 public final class HybridRetrieval {
     private static final Logger LOG = Logger.getLogger(HybridRetrieval.class.getName());
-    static final Recipe RECIPE = new Recipe("knowledge/hybrid-retrieval");
+    public static final Recipe RECIPE = new Recipe("knowledge/hybrid-retrieval");
     private static final Pattern HEADING = Pattern.compile("^(#{1,6})\\s+(.*)$");
     private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
 

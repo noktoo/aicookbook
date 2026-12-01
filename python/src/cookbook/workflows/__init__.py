@@ -1,6 +1,7 @@
 """Registry: recipe id -> run(llm, input)."""
 
 from cookbook.agents import harness, multi_agent
+from cookbook.context import web_research
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, tools, validation
 from cookbook.evals import retrieval_quality, routing_accuracy
 from cookbook.knowledge import agentic_rag, hybrid_retrieval
@@ -27,15 +28,18 @@ WORKFLOWS = {
     "eval-retrieval-quality": retrieval_quality.run,
     "agent-harness": harness.run,
     "agent-multi-agent": multi_agent.run,
+    "ctx-web-research": web_research.run,
 }
 
 
 def recipe_path(recipe_id: str) -> str:
-    """Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, else workflows/*."""
+    """Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, ctx-* -> context/*, else workflows/*."""
     if recipe_id.startswith("eval-"):
         return f"evals/{recipe_id.removeprefix('eval-')}"
     if recipe_id.startswith("mcp-"):
         return f"mcp/{recipe_id.removeprefix('mcp-')}"
+    if recipe_id.startswith("ctx-"):
+        return f"context/{recipe_id.removeprefix('ctx-')}"
     if recipe_id.startswith("agent-"):
         return f"agents/{recipe_id.removeprefix('agent-')}"
     if recipe_id.startswith("kb-"):

@@ -1,0 +1,243 @@
+[
+  {
+    "id": "handbook-then-web-with-verified-citations",
+    "input": {
+      "question": "What must we do before deploying a medium-risk AI system, and is there anything new about the impact assessment?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "search_handbook",
+              "arguments": {
+                "query": "impact assessment before implementation medium-risk"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "web_search",
+              "arguments": {
+                "query": "impact assessment template 2026"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://www.algorithms.gov.example/news/impact-assessment-template-2026"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "submit_answer",
+              "arguments": {
+                "answer": "Before going live, perform an IAMA impact assessment and register the system. Since 1 March 2026 the assessment must use template version 2.1.",
+                "citations": [
+                  {
+                    "source": "handbook",
+                    "ref": "handbook.md#2-1-impact-assessment-iama",
+                    "quote": "Before an AI system is implemented, an Impact Assessment for Human Rights and Algorithms (IAMA) must be performed."
+                  },
+                  {
+                    "source": "web",
+                    "ref": "https://www.algorithms.gov.example/news/impact-assessment-template-2026",
+                    "quote": "From 1 March 2026, every impact assessment must use template version 2.1."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "finished",
+      "answer": "Before going live, perform an IAMA impact assessment and register the system. Since 1 March 2026 the assessment must use template version 2.1.",
+      "citations": [
+        {
+          "source": "handbook",
+          "ref": "handbook.md#2-1-impact-assessment-iama",
+          "quote": "Before an AI system is implemented, an Impact Assessment for Human Rights and Algorithms (IAMA) must be performed."
+        },
+        {
+          "source": "web",
+          "ref": "https://www.algorithms.gov.example/news/impact-assessment-template-2026",
+          "quote": "From 1 March 2026, every impact assessment must use template version 2.1."
+        }
+      ],
+      "grounded": true,
+      "steps": 4,
+      "sources": {
+        "handbook": [
+          "handbook.md#2-1-impact-assessment-iama",
+          "handbook.md#3-2-medium-risk-systems",
+          "handbook.md#2-4-human-oversight"
+        ],
+        "web": [
+          "https://www.algorithms.gov.example/news/impact-assessment-template-2026"
+        ]
+      },
+      "tool_calls": [
+        {
+          "name": "search_handbook",
+          "decision": "executed"
+        },
+        {
+          "name": "web_search",
+          "decision": "executed"
+        },
+        {
+          "name": "fetch_page",
+          "decision": "executed"
+        },
+        {
+          "name": "submit_answer",
+          "decision": "executed"
+        }
+      ]
+    }
+  },
+  {
+    "id": "blocked-fetch-and-unfetched-citation-go-back-to-the-model",
+    "input": {
+      "question": "What must we do before deploying a medium-risk AI system, and is there anything new about the impact assessment?"
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "https://blog.ai-vendor.example/register-in-five-minutes"
+              }
+            },
+            {
+              "id": "call_2",
+              "name": "fetch_page",
+              "arguments": {
+                "url": "http://www.algorithms.gov.example/register"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "submit_answer",
+              "arguments": {
+                "answer": "Before going live, perform an IAMA impact assessment and register the system. Since 1 March 2026 the assessment must use template version 2.1.",
+                "citations": [
+                  {
+                    "source": "handbook",
+                    "ref": "handbook.md#2-1-impact-assessment-iama",
+                    "quote": "Before an AI system is implemented, an Impact Assessment for Human Rights and Algorithms (IAMA) must be performed."
+                  },
+                  {
+                    "source": "web",
+                    "ref": "https://www.algorithms.gov.example/news/impact-assessment-template-2026",
+                    "quote": "From 1 March 2026, every impact assessment must use template version 2.1."
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "search_handbook",
+              "arguments": {
+                "query": "impact assessment"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "submit_answer",
+              "arguments": {
+                "answer": "Perform an IAMA before implementation.",
+                "citations": [
+                  {
+                    "source": "handbook",
+                    "ref": "handbook.md#2-1-impact-assessment-iama",
+                    "quote": "Before an AI system is implemented, an Impact Assessment for Human Rights and Algorithms (IAMA) must be performed."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "finished",
+      "grounded": true,
+      "steps": 4,
+      "sources": {
+        "handbook": [
+          "handbook.md#2-1-impact-assessment-iama",
+          "handbook.md#7-useful-links",
+          "handbook.md#2-4-human-oversight"
+        ],
+        "web": []
+      },
+      "tool_calls": [
+        {
+          "name": "fetch_page",
+          "decision": "blocked",
+          "result": {
+            "error": "domain not allowed: blog.ai-vendor.example"
+          }
+        },
+        {
+          "name": "fetch_page",
+          "decision": "blocked"
+        },
+        {
+          "name": "submit_answer",
+          "decision": "blocked",
+          "result": {
+            "error": "citation 1: page https://www.algorithms.gov.example/news/impact-assessment-template-2026 was not fetched in this run"
+          }
+        },
+        {
+          "name": "search_handbook",
+          "decision": "executed"
+        },
+        {
+          "name": "submit_answer",
+          "decision": "executed"
+        }
+      ]
+    }
+  }
+]
