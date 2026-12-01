@@ -1,0 +1,5 @@
+{
+  "target_recipe": "knowledge/hybrid-retrieval",
+  "k": 10,
+  "stages": ["bm25", "dense", "hybrid", "reranked"]
+}

@@ -37,12 +37,14 @@ jobs:
             for _ in $(seq 1 30); do curl -sf http://localhost:11434/api/version && break; sleep 1; done
           fi
 
-      - name: Pull the model
-        run: ollama pull "$LLM_MODEL"
+      - name: Pull the models
+        run: |
+          ollama pull "$LLM_MODEL"
+          ollama pull embeddinggemma
 
       - uses: astral-sh/setup-uv@v7
 
-      - name: Python recipes (structured output, tools, agentic RAG)
+      - name: Python recipes (structured output, tools, agentic RAG, embeddings)
         working-directory: python
         run: |
           uv sync
@@ -50,6 +52,8 @@ jobs:
           uv run cookbook 02-routing
           uv run cookbook bb-03-tools
           uv run cookbook kb-agentic-rag
+          uv run cookbook kb-hybrid-retrieval
+          uv run cookbook eval-retrieval-quality '{"rerank": false}'
 
       - uses: actions/setup-node@v7
         with:

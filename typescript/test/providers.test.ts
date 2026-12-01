@@ -173,4 +173,30 @@ describe("provider adapters", () => {
     expect(error).toBeInstanceOf(LlmError);
     expect((error as LlmError).code).toBe("unreachable");
   });
+
+  it("openai embeddings keep the input order", async () => {
+    const api = await fakeApi({
+      object: "list", model: "text-embedding-3-small", usage: { prompt_tokens: 2, total_tokens: 2 },
+      data: [{ object: "embedding", index: 1, embedding: [0, 1] }, { object: "embedding", index: 0, embedding: [1, 0] }],
+    });
+    try {
+      const llm = new OpenAIClient(undefined, new OpenAI({ apiKey: "test", baseURL: `${api.url}/v1`, maxRetries: 0 }));
+      expect(await llm.embed(["a", "b"])).toEqual([[1, 0], [0, 1]]);
+      expect(api.seen[0]!.path).toBe("/v1/embeddings");
+      expect(api.seen[0]!.body).toMatchObject({ model: "text-embedding-3-small", input: ["a", "b"] });
+    } finally {
+      api.close();
+    }
+  });
+
+  it("ollama embeddings use /api/embed", async () => {
+    const api = await fakeApi({ model: "embeddinggemma", embeddings: [[0.6, 0.8], [1, 0]] });
+    try {
+      expect(await new OllamaClient(undefined, api.url).embed(["a", "b"])).toEqual([[0.6, 0.8], [1, 0]]);
+      expect(api.seen[0]!.path).toBe("/api/embed");
+      expect(api.seen[0]!.body).toEqual({ model: "embeddinggemma", input: ["a", "b"] });
+    } finally {
+      api.close();
+    }
+  });
 });

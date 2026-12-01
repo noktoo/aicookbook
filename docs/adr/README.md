@@ -15,5 +15,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0009](0009-mcp-with-official-sdks.md) | MCP with the official SDKs, idiomatic servers, stdio as the common transport | Accepted |
 | [0010](0010-agentic-rag-with-plain-tools.md) | Agentic RAG with plain file tools, a submit tool and citation checks in code | Accepted |
 | [0011](0011-ollama-via-native-api.md) | Ollama as a third provider through its native API, plain HTTP | Accepted |
+| [0012](0012-embeddings-and-hash-embedder.md) | Embeddings in the LLM abstraction, a deterministic hash embedder for tests, an LLM reranker | Accepted |
 
 Template: [template.md](template.md)

@@ -1,8 +1,8 @@
 """Registry: recipe id -> run(llm, input)."""
 
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, tools, validation
-from cookbook.evals import routing_accuracy
-from cookbook.knowledge import agentic_rag
+from cookbook.evals import retrieval_quality, routing_accuracy
+from cookbook.knowledge import agentic_rag, hybrid_retrieval
 from cookbook.mcp import agent as mcp_agent
 from cookbook.workflows import evaluator_optimizer, orchestrator_workers, parallelization, prompt_chaining, routing
 
@@ -22,6 +22,8 @@ WORKFLOWS = {
     "bb-07-feedback": feedback.run,
     "mcp-agent": mcp_agent.run,
     "kb-agentic-rag": agentic_rag.run,
+    "kb-hybrid-retrieval": hybrid_retrieval.run,
+    "eval-retrieval-quality": retrieval_quality.run,
 }
 
 

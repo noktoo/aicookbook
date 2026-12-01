@@ -1,0 +1,10 @@
+{
+  "corpus_dir": "../agentic-rag/notes",
+  "bm25": { "k1": 1.2, "b": 0.75 },
+  "rrf_k": 60,
+  "candidate_k": 20,
+  "top_k": 5,
+  "rerank_candidates": 10,
+  "rerank_max_chars": 600,
+  "stopwords": ["a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "if", "in", "is", "it", "its", "my", "of", "on", "or", "our", "so", "that", "the", "their", "this", "to", "was", "we", "what", "when", "where", "which", "who", "why", "will", "with", "you", "your"]
+}

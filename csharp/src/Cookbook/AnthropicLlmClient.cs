@@ -9,6 +9,10 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
 {
     private readonly AnthropicClient _client = client ?? new AnthropicClient(); // reads ANTHROPIC_API_KEY
 
+    /// <summary>Anthropic has no embeddings API; the factory pairs it with another embedder.</summary>
+    public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
+        throw new LlmException("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash", "embeddings_unsupported");
+
     public async Task<JsonElement> CompleteJsonAsync(string system, string user, string schemaName, JsonElement schema,
         CancellationToken cancellationToken = default)
     {

@@ -50,23 +50,24 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
+| [Retrieval quality](recipes/evals/retrieval-quality) | every stage of hybrid retrieval (Recall@10, MRR@10, NDCG@10) | ✅ | ✅ | ✅ | ✅ |
 
 | Knowledge | Shows | Python | TS | C# | Java |
 |-----------|-------|:------:|:--:|:--:|:----:|
 | [Agentic RAG](recipes/knowledge/agentic-rag) | the model searches files with `list_files`, `grep`, `read_file`; citations verified in code | ✅ | ✅ | ✅ | ✅ |
+| [Hybrid retrieval](recipes/knowledge/hybrid-retrieval) | BM25 + embeddings, Reciprocal Rank Fusion, LLM reranker; structure-aware chunking | ✅ | ✅ | ✅ | ✅ |
 
-Everything from the original repo's patterns, building blocks, MCP and `knowledge/agentic-rag` is ported.
 
 ## Providers
 
-Each language has one small `LlmClient` abstraction (`completeJson` for structured output, `chat` for conversations and tool use) with four implementations:
+Each language has one small `LlmClient` abstraction (`completeJson` for structured output, `chat` for conversations and tool use, `embed` for retrieval) with four implementations:
 
 - **Anthropic**: Messages API with native structured outputs (`output_config.format`)
 - **OpenAI**: Responses API with a strict JSON schema
 - **Ollama**: local models through the native `/api/chat` (JSON schema in `format`, function tools), plain HTTP without an SDK
 - **Mock**: replays fixture responses, used by all tests (no API key needed)
 
-Choose with `LLM_PROVIDER=anthropic|openai|ollama`, optionally `LLM_MODEL=...`. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (see `.env.example`).
+Choose with `LLM_PROVIDER=anthropic|openai|ollama`, optionally `LLM_MODEL=...`. Keys: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` (see `.env.example`). Embeddings come from the same provider unless `EMBEDDING_PROVIDER=openai|ollama|hash` says otherwise; Anthropic has no embeddings API and falls back to OpenAI.
 
 ### Running locally with Ollama
 
@@ -113,7 +114,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama, embeddings)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 

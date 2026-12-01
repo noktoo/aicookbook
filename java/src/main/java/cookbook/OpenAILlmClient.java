@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonValue;
+import com.openai.models.embeddings.CreateEmbeddingResponse;
+import com.openai.models.embeddings.Embedding;
+import com.openai.models.embeddings.EmbeddingCreateParams;
 import com.openai.models.responses.EasyInputMessage;
 import com.openai.models.responses.FunctionTool;
 import com.openai.models.responses.Response;
@@ -130,5 +133,19 @@ public final class OpenAILlmClient implements LlmClient {
 
     private static ResponseInputItem text(EasyInputMessage.Role role, String content) {
         return ResponseInputItem.ofEasyInputMessage(EasyInputMessage.builder().role(role).content(content).build());
+    }
+
+    @Override
+    public List<double[]> embed(List<String> texts) {
+        String embeddingModel = LlmClient.embeddingModel(DEFAULT_OPENAI_EMBEDDING_MODEL);
+        LOG.info(() -> "openai " + embeddingModel + " -> embed (" + texts.size() + " texts)");
+        CreateEmbeddingResponse response = client.embeddings().create(EmbeddingCreateParams.builder()
+                .model(embeddingModel)
+                .inputOfArrayOfStrings(texts)
+                .build());
+        return response.data().stream()
+                .sorted(java.util.Comparator.comparingLong(Embedding::index))
+                .map(e -> e.embedding().stream().mapToDouble(Float::doubleValue).toArray())
+                .toList();
     }
 }

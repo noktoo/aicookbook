@@ -4,6 +4,8 @@ Two operations cover every recipe:
 
 - complete_json(system, user, schema_name, schema) -> dict
     one call with native structured output
+- embed(texts) -> list of vectors
+    embeddings for retrieval (OpenAI, Ollama, or the deterministic hash embedder; Anthropic has none)
 - chat(system, messages, tools=None) -> Turn
     multi-turn conversation with optional tool use, in a provider-neutral message format:
       {"role": "user" | "assistant", "content": str}
@@ -21,7 +23,9 @@ import os
 import urllib.error
 import urllib.request
 from collections import deque
-from typing import Any, Protocol
+from typing import Any, Callable, Protocol
+
+from cookbook.text import fnv1a32, tokenize
 
 logger = logging.getLogger(__name__)
 
@@ -31,6 +35,8 @@ Turn = dict[str, Any]
 
 DEFAULT_MODELS = {"anthropic": "claude-sonnet-5-5", "openai": "gpt-5.4-mini", "ollama": "qwen3:8b"}
 DEFAULT_OLLAMA_HOST = "http://localhost:11434"
+DEFAULT_EMBEDDING_MODELS = {"openai": "text-embedding-3-small", "ollama": "embeddinggemma"}
+HASH_EMBEDDING_DIM = 256
 RETRYABLE_CODES = {"overloaded", "rate_limited", "timeout"}
 
 
@@ -38,6 +44,12 @@ class LlmClient(Protocol):
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json: ...
 
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn: ...
+
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+
+class Embedder(Protocol):
+    def embed(self, texts: list[str]) -> list[list[float]]: ...
 
 
 class LlmError(RuntimeError):
@@ -100,6 +112,11 @@ class AnthropicClient:
         return {"text": "".join(texts) if texts else None, "tool_calls": calls}
 
 
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        raise LlmError("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
+                       code="embeddings_unsupported")
+
+
 def _to_anthropic(messages: list[Message]) -> list[Json]:
     """Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn."""
     out: list[Json] = []
@@ -125,11 +142,17 @@ def _to_anthropic(messages: list[Message]) -> list[Json]:
 class OpenAIClient:
     """OpenAI via the Responses API: strict JSON schema output and function calling."""
 
-    def __init__(self, model: str | None = None, client: Any = None) -> None:
+    def __init__(self, model: str | None = None, client: Any = None, embedding_model: str | None = None) -> None:
         from openai import OpenAI
 
         self._client = client or OpenAI()  # reads OPENAI_API_KEY
         self._model = model or DEFAULT_MODELS["openai"]
+        self._embedding_model = embedding_model or os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODELS["openai"]
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        logger.info("openai %s -> embed (%d texts)", self._embedding_model, len(texts))
+        response = self._client.embeddings.create(model=self._embedding_model, input=texts)
+        return [list(item.embedding) for item in sorted(response.data, key=lambda d: d.index)]
 
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("openai %s -> %s", self._model, schema_name)
@@ -189,8 +212,10 @@ def _to_openai(messages: list[Message]) -> list[Json]:
 class OllamaClient:
     """Local models via Ollama's native /api/chat: JSON schema in `format`, function tools. Plain HTTP, no SDK."""
 
-    def __init__(self, model: str | None = None, host: str | None = None, timeout: float = 300.0) -> None:
+    def __init__(self, model: str | None = None, host: str | None = None, timeout: float = 300.0,
+                 embedding_model: str | None = None) -> None:
         self._model = model or DEFAULT_MODELS["ollama"]
+        self._embedding_model = embedding_model or os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODELS["ollama"]
         self._host = _ollama_host(host or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST)
         self._api_key = os.environ.get("OLLAMA_API_KEY")  # only for ollama.com, a local server needs none
         self._timeout = timeout
@@ -237,13 +262,24 @@ class OllamaClient:
             calls.append({"id": f"ollama_call_{self._call_ids}", "name": function["name"], "arguments": arguments})
         return {"text": message.get("content") or None, "tool_calls": calls}
 
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        logger.info("ollama %s -> embed (%d texts)", self._embedding_model, len(texts))
+        payload = self._request("/api/embed", {"model": self._embedding_model, "input": texts}, "embed")
+        return [list(map(float, v)) for v in payload.get("embeddings") or []]
+
     def _post(self, body: Json, what: str) -> Json:
         if self._think is not None:
             body["think"] = self._think
+        payload = self._request("/api/chat", body, what)
+        if payload.get("done_reason") == "length":
+            raise LlmError(f"{what}: output hit the length limit", code="max_tokens")
+        return payload.get("message") or {}
+
+    def _request(self, path: str, body: Json, what: str) -> Json:
         headers = {"content-type": "application/json"}
         if self._api_key:
             headers["authorization"] = f"Bearer {self._api_key}"
-        request = urllib.request.Request(f"{self._host}/api/chat", json.dumps(body).encode(), headers, method="POST")
+        request = urllib.request.Request(f"{self._host}{path}", json.dumps(body).encode(), headers, method="POST")
         try:
             with urllib.request.urlopen(request, timeout=self._timeout) as response:
                 payload = json.loads(response.read())
@@ -255,9 +291,7 @@ class OllamaClient:
             if isinstance(e.reason, TimeoutError):
                 raise LlmError(f"{what}: Ollama timed out", code="timeout", retryable=True) from e
             raise LlmError(f"Ollama not reachable at {self._host} (is `ollama serve` running?)", code="unreachable") from e
-        if payload.get("done_reason") == "length":
-            raise LlmError(f"{what}: output hit the length limit", code="max_tokens")
-        return payload.get("message") or {}
+        return payload
 
 
 def _ollama_think(value: str | None) -> bool | str | None:
@@ -303,6 +337,48 @@ def _to_ollama(messages: list[Message]) -> list[Json]:
     return out
 
 
+class HashEmbedder:
+    """Deterministic, offline embeddings: feature hashing of tokens. Not semantic; for tests and offline demos.
+
+    Each token (see text.tokenize) is hashed with FNV-1a 32; index = h % dim, sign = -1 if bit 16 of h is set,
+    else +1. The vector is L2-normalised (all zeros stays zeros).
+    """
+
+    def __init__(self, dim: int = HASH_EMBEDDING_DIM) -> None:
+        self._dim = dim
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        vectors = []
+        for text in texts:
+            v = [0.0] * self._dim
+            for token in tokenize(text):
+                h = fnv1a32(token)
+                v[h % self._dim] += -1.0 if (h >> 16) & 1 else 1.0
+            norm = sum(x * x for x in v) ** 0.5
+            vectors.append([x / norm for x in v] if norm else v)
+        return vectors
+
+
+class WithEmbeddings:
+    """Chat and structured output from one provider, embeddings from another (created on first use)."""
+
+    def __init__(self, llm: LlmClient, make_embedder: Callable[[], Embedder]) -> None:
+        self._llm = llm
+        self._make_embedder = make_embedder
+        self._embedder: Embedder | None = None
+
+    def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
+        return self._llm.complete_json(system, user, schema_name, schema)
+
+    def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
+        return self._llm.chat(system, messages, tools)
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        if self._embedder is None:
+            self._embedder = self._make_embedder()
+        return self._embedder.embed(texts)
+
+
 class MockClient:
     """Replays canned responses: by schema name for complete_json, under "chat" for chat.
 
@@ -334,14 +410,38 @@ class MockClient:
         self.calls.append(("chat", system, json.loads(json.dumps(messages))))
         return self._next("chat")
 
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        """Always the hash embedder: fixtures stay small and deterministic."""
+        self.calls.append(("embed", "", list(texts)))
+        return HashEmbedder().embed(texts)
+
+
+def create_embedder(provider: str) -> Embedder:
+    """EMBEDDING_PROVIDER: openai | ollama | hash. EMBEDDING_MODEL overrides the model."""
+    provider = provider.lower()
+    if provider == "openai":
+        return OpenAIClient()
+    if provider == "ollama":
+        return OllamaClient()
+    if provider == "hash":
+        return HashEmbedder()
+    raise ValueError(f"Unknown EMBEDDING_PROVIDER '{provider}' (use openai, ollama or hash)")
+
 
 def create_client(provider: str | None = None, model: str | None = None) -> LlmClient:
     provider = (provider or os.environ.get("LLM_PROVIDER", "anthropic")).lower()
     model = model or os.environ.get("LLM_MODEL")
+    client: LlmClient
     if provider == "anthropic":
-        return AnthropicClient(model)
-    if provider == "openai":
-        return OpenAIClient(model)
-    if provider == "ollama":
-        return OllamaClient(model)
-    raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use anthropic, openai or ollama; mock is for tests)")
+        client = AnthropicClient(model)
+    elif provider == "openai":
+        client = OpenAIClient(model)
+    elif provider == "ollama":
+        client = OllamaClient(model)
+    else:
+        raise ValueError(f"Unknown LLM_PROVIDER '{provider}' (use anthropic, openai or ollama; mock is for tests)")
+    # Embeddings: EMBEDDING_PROVIDER if set, else the chat provider; Anthropic has none, so it falls back to OpenAI
+    embedding_provider = (os.environ.get("EMBEDDING_PROVIDER") or ("openai" if provider == "anthropic" else provider)).lower()
+    if embedding_provider != provider:
+        return WithEmbeddings(client, lambda: create_embedder(embedding_provider))
+    return client

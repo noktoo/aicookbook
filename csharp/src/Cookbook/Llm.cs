@@ -25,7 +25,13 @@ public sealed record ChatMessage(
 public sealed record Turn(string? Text, IReadOnlyList<ToolCall> ToolCalls);
 public sealed record ToolDefinition(string Name, string Description, JsonElement InputSchema);
 
-public interface ILlmClient
+/// <summary>Embeddings for retrieval: OpenAI, Ollama, or the deterministic hash embedder. Anthropic has none.</summary>
+public interface IEmbedder
+{
+    Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default);
+}
+
+public interface ILlmClient : IEmbedder
 {
     Task<JsonElement> CompleteJsonAsync(string system, string user, string schemaName, JsonElement schema,
         CancellationToken cancellationToken = default);
@@ -47,18 +53,33 @@ public static class LlmClients
     public const string DefaultAnthropicModel = "claude-sonnet-5-5";
     public const string DefaultOpenAIModel = "gpt-5.4-mini";
     public const string DefaultOllamaModel = "qwen3:8b";
+    public const string DefaultOpenAIEmbeddingModel = "text-embedding-3-small";
+    public const string DefaultOllamaEmbeddingModel = "embeddinggemma";
+
+    /// <summary>EMBEDDING_PROVIDER: openai | ollama | hash. EMBEDDING_MODEL overrides the model.</summary>
+    public static IEmbedder CreateEmbedder(string provider) => provider.ToLowerInvariant() switch
+    {
+        "openai" => new OpenAILlmClient(DefaultOpenAIModel),
+        "ollama" => new OllamaLlmClient(DefaultOllamaModel),
+        "hash" => new HashEmbedder(),
+        _ => throw new ArgumentException($"Unknown EMBEDDING_PROVIDER '{provider}' (use openai, ollama or hash)"),
+    };
 
     public static ILlmClient Create(string? provider = null, string? model = null)
     {
-        provider ??= Environment.GetEnvironmentVariable("LLM_PROVIDER") ?? "anthropic";
+        provider = (provider ?? Environment.GetEnvironmentVariable("LLM_PROVIDER") ?? "anthropic").ToLowerInvariant();
         model ??= Environment.GetEnvironmentVariable("LLM_MODEL");
-        return provider.ToLowerInvariant() switch
+        ILlmClient client = provider switch
         {
             "anthropic" => new AnthropicLlmClient(model ?? DefaultAnthropicModel),
             "openai" => new OpenAILlmClient(model ?? DefaultOpenAIModel),
             "ollama" => new OllamaLlmClient(model ?? DefaultOllamaModel),
             _ => throw new ArgumentException($"Unknown LLM_PROVIDER '{provider}' (use anthropic, openai or ollama; mock is for tests)"),
         };
+        // Embeddings: EMBEDDING_PROVIDER if set, else the chat provider; Anthropic has none, so it falls back to OpenAI
+        var configured = Environment.GetEnvironmentVariable("EMBEDDING_PROVIDER");
+        var embeddingProvider = (string.IsNullOrEmpty(configured) ? (provider == "anthropic" ? "openai" : provider) : configured).ToLowerInvariant();
+        return embeddingProvider == provider ? client : new WithEmbeddings(client, () => CreateEmbedder(embeddingProvider));
     }
 
     /// <summary>Typed helper: one structured call, deserialized with snake_case naming.</summary>
@@ -72,6 +93,43 @@ public static class LlmClients
 /// An array is replayed item by item. An item {"$error": code} throws LlmException(code);
 /// overloaded, rate_limited and timeout are retryable.
 /// </summary>
+/// <summary>
+/// Deterministic, offline embeddings: feature hashing of tokens. Not semantic; for tests and offline demos.
+/// Each token is hashed with FNV-1a 32; index = h % dim, sign = -1 if bit 16 of h is set, else +1. L2-normalised.
+/// </summary>
+public sealed class HashEmbedder(int dim = 256) : IEmbedder
+{
+    public IReadOnlyList<double[]> Embed(IReadOnlyList<string> texts) => texts.Select(text =>
+    {
+        var v = new double[dim];
+        foreach (var token in TextTools.Tokenize(text))
+        {
+            var h = TextTools.Fnv1a32(token);
+            v[h % (uint)dim] += ((h >> 16) & 1) == 1 ? -1.0 : 1.0;
+        }
+        var norm = Math.Sqrt(v.Sum(x => x * x));
+        return norm > 0 ? v.Select(x => x / norm).ToArray() : v;
+    }).ToList();
+
+    public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Embed(texts));
+}
+
+/// <summary>Chat and structured output from one provider, embeddings from another (created on first use).</summary>
+public sealed class WithEmbeddings(ILlmClient llm, Func<IEmbedder> makeEmbedder) : ILlmClient
+{
+    private readonly Lazy<IEmbedder> _embedder = new(makeEmbedder);
+
+    public Task<JsonElement> CompleteJsonAsync(string system, string user, string schemaName, JsonElement schema,
+        CancellationToken cancellationToken = default) => llm.CompleteJsonAsync(system, user, schemaName, schema, cancellationToken);
+
+    public Task<Turn> ChatAsync(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default) => llm.ChatAsync(system, messages, tools, cancellationToken);
+
+    public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
+        _embedder.Value.EmbedAsync(texts, cancellationToken);
+}
+
 public sealed class MockLlmClient : ILlmClient
 {
     private readonly Dictionary<string, Queue<JsonNode?>> _queues;
@@ -117,5 +175,12 @@ public sealed class MockLlmClient : ILlmClient
             ChatCalls.Add(messages.ToList());
         }
         return Task.FromResult(Json.Deserialize<Turn>(Next("chat")));
+    }
+
+    /// <summary>Always the hash embedder: fixtures stay small and deterministic.</summary>
+    public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
+    {
+        lock (Calls) Calls.Add(("embed", "", JsonSerializer.Serialize(texts)));
+        return Task.FromResult(new HashEmbedder().Embed(texts));
     }
 }

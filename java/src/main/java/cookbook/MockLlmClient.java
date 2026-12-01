@@ -62,4 +62,11 @@ public final class MockLlmClient implements LlmClient {
         chatCalls.add(List.copyOf(messages));
         return Recipe.JSON.convertValue(next("chat"), Chat.Turn.class);
     }
+
+    /** Always the hash embedder: fixtures stay small and deterministic. */
+    @Override
+    public List<double[]> embed(List<String> texts) {
+        calls.add(new Call("embed", "", String.join("\n", texts)));
+        return new HashEmbedder().embed(texts);
+    }
 }

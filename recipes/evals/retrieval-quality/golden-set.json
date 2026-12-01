@@ -1,0 +1,175 @@
+{
+  "description": "Questions about the agentic-rag sample notes, labeled with the chunk ids that answer them. kind: keyword = shares rare terms with the answer, paraphrase = says it differently.",
+  "queries": [
+    {
+      "id": "q01",
+      "query": "STRIPE_WEBHOOK_SECRET was rotated",
+      "kind": "keyword",
+      "relevant": [
+        "02-billing-runbook.md#stripe-webhook-5xx-rate-1"
+      ]
+    },
+    {
+      "id": "q02",
+      "query": "When does the heavy release job run at night?",
+      "kind": "paraphrase",
+      "relevant": [
+        "07-data-pipeline-docs.md#deploy-schedule",
+        "01-engineering-handbook.md#deploys",
+        "03-incident-2024-q3.md#action-items"
+      ]
+    },
+    {
+      "id": "q03",
+      "query": "Why did we move away from Pinecone?",
+      "kind": "keyword",
+      "relevant": [
+        "04-architecture-decisions.md#context",
+        "04-architecture-decisions.md#decision",
+        "04-architecture-decisions.md#alternatives-considered"
+      ]
+    },
+    {
+      "id": "q04",
+      "query": "A customer says they were billed two times for the same month",
+      "kind": "paraphrase",
+      "relevant": [
+        "06-customer-support-playbook.md#i-was-charged-twice"
+      ]
+    },
+    {
+      "id": "q05",
+      "query": "How many database connections may each billing replica hold?",
+      "kind": "paraphrase",
+      "relevant": [
+        "04-architecture-decisions.md#decision-2",
+        "02-billing-runbook.md#known-gotchas"
+      ]
+    },
+    {
+      "id": "q06",
+      "query": "How often do service tokens have to be rotated?",
+      "kind": "keyword",
+      "relevant": [
+        "08-security-policies.md#secrets"
+      ]
+    },
+    {
+      "id": "q07",
+      "query": "An outside researcher found a security hole. Where do they report it?",
+      "kind": "paraphrase",
+      "relevant": [
+        "08-security-policies.md#vulnerability-disclosure"
+      ]
+    },
+    {
+      "id": "q08",
+      "query": "Am I allowed to log into production servers directly?",
+      "kind": "paraphrase",
+      "relevant": [
+        "08-security-policies.md#things-you-should-never-do"
+      ]
+    },
+    {
+      "id": "q09",
+      "query": "What do we do when the nightly ETL fails?",
+      "kind": "keyword",
+      "relevant": [
+        "07-data-pipeline-docs.md#failures"
+      ]
+    },
+    {
+      "id": "q10",
+      "query": "How fast must support respond to a P1 ticket?",
+      "kind": "keyword",
+      "relevant": [
+        "06-customer-support-playbook.md#severity"
+      ]
+    },
+    {
+      "id": "q11",
+      "query": "Who sets up my PagerDuty account?",
+      "kind": "keyword",
+      "relevant": [
+        "05-onboarding-guide.md#tools-you-ll-need-accounts-for"
+      ]
+    },
+    {
+      "id": "q12",
+      "query": "What should a new engineer do in their first days?",
+      "kind": "paraphrase",
+      "relevant": [
+        "05-onboarding-guide.md#day-1",
+        "05-onboarding-guide.md#week-1"
+      ]
+    },
+    {
+      "id": "q13",
+      "query": "Which web framework do new backend services use?",
+      "kind": "paraphrase",
+      "relevant": [
+        "04-architecture-decisions.md#adr-021-standardize-on-fastapi-for-new-services",
+        "01-engineering-handbook.md#stack"
+      ]
+    },
+    {
+      "id": "q14",
+      "query": "Who can approve a refund above fifty dollars?",
+      "kind": "paraphrase",
+      "relevant": [
+        "02-billing-runbook.md#refund-policy"
+      ]
+    },
+    {
+      "id": "q15",
+      "query": "dunning emails are not going out",
+      "kind": "keyword",
+      "relevant": [
+        "02-billing-runbook.md#dunning-email-send-failures-10-hr"
+      ]
+    },
+    {
+      "id": "q16",
+      "query": "How quickly do customer events appear on the dashboards?",
+      "kind": "paraphrase",
+      "relevant": [
+        "07-data-pipeline-docs.md#stream-processor-flink",
+        "07-data-pipeline-docs.md#slos"
+      ]
+    },
+    {
+      "id": "q17",
+      "query": "What went wrong in the August 2024 outage?",
+      "kind": "paraphrase",
+      "relevant": [
+        "03-incident-2024-q3.md#root-cause",
+        "03-incident-2024-q3.md#summary",
+        "03-incident-2024-q3.md#timeline"
+      ]
+    },
+    {
+      "id": "q18",
+      "query": "Is TOTP enough as second factor for engineers?",
+      "kind": "keyword",
+      "relevant": [
+        "08-security-policies.md#authentication"
+      ]
+    },
+    {
+      "id": "q19",
+      "query": "A customer complains that the analytics page loads slowly",
+      "kind": "paraphrase",
+      "relevant": [
+        "06-customer-support-playbook.md#why-is-my-dashboard-slow"
+      ]
+    },
+    {
+      "id": "q20",
+      "query": "How many reviewers does a change to the auth code need?",
+      "kind": "paraphrase",
+      "relevant": [
+        "01-engineering-handbook.md#code-review"
+      ]
+    }
+  ]
+}

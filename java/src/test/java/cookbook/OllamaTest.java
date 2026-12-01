@@ -95,4 +95,15 @@ class OllamaTest {
         assertEquals("unreachable", error.code());
         assertTrue(error.getMessage().contains("ollama serve"));
     }
+
+    @Test
+    void embeddingsUseApiEmbed() throws Exception {
+        try (Fake api = fake("{\"model\":\"embeddinggemma\",\"embeddings\":[[0.6,0.8],[1,0]]}")) {
+            List<double[]> vectors = new OllamaLlmClient("qwen3:8b", api.url()).embed(List.of("a", "b"));
+            assertTrue(java.util.Arrays.equals(new double[] {0.6, 0.8}, vectors.get(0)));
+            assertTrue(java.util.Arrays.equals(new double[] {1.0, 0.0}, vectors.get(1)));
+            assertEquals("/api/embed", api.paths().get(0));
+            assertEquals(json("{\"model\":\"embeddinggemma\",\"input\":[\"a\",\"b\"]}"), api.bodies().get(0));
+        }
+    }
 }
