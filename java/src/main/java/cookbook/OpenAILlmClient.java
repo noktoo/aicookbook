@@ -2,13 +2,20 @@ package cookbook;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonValue;
+import com.openai.core.http.HttpResponse;
 import com.openai.core.http.StreamResponse;
+import com.openai.models.batches.Batch;
+import com.openai.models.batches.BatchCreateParams;
 import com.openai.models.embeddings.CreateEmbeddingResponse;
 import com.openai.models.embeddings.Embedding;
 import com.openai.models.embeddings.EmbeddingCreateParams;
+import com.openai.models.files.FileCreateParams;
+import com.openai.models.files.FileObject;
+import com.openai.models.files.FilePurpose;
 import com.openai.models.responses.EasyInputMessage;
 import com.openai.models.responses.FunctionTool;
 import com.openai.models.responses.Response;
@@ -21,8 +28,13 @@ import com.openai.models.responses.ResponseStreamEvent;
 import com.openai.models.responses.ResponseTextConfig;
 import com.openai.models.responses.ResponseUsage;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -187,6 +199,160 @@ public final class OpenAILlmClient implements LlmClient {
     }
 
     /** Neutral messages -> Responses API items (function_call / function_call_output). */
+    /**
+     * Batch API: a JSONL file of /v1/responses requests, one batch, polled, output file matched by
+     * custom_id.
+     */
+    @Override
+    public List<BatchItem> completeJsonBatch(List<BatchRequest> requests) {
+        String schemaName = requests.isEmpty() ? "" : requests.get(0).schemaName();
+        LOG.info(
+                () ->
+                        "openai "
+                                + model
+                                + " -> batch of "
+                                + requests.size()
+                                + " ("
+                                + schemaName
+                                + ")");
+        StringBuilder jsonl = new StringBuilder();
+        for (int i = 0; i < requests.size(); i++) {
+            BatchRequest r = requests.get(i);
+            ObjectNode line =
+                    Recipe.JSON
+                            .createObjectNode()
+                            .put("custom_id", "r" + i)
+                            .put("method", "POST")
+                            .put("url", "/v1/responses");
+            ObjectNode body =
+                    line.putObject("body")
+                            .put("model", model)
+                            .put("instructions", r.system())
+                            .put("input", r.user());
+            body.putObject("text")
+                    .putObject("format")
+                    .put("type", "json_schema")
+                    .put("name", r.schemaName())
+                    .put("strict", true)
+                    .set("schema", r.schema());
+            jsonl.append(line.toString()).append('\n');
+        }
+        String[] status = {""};
+        Map<String, BatchItem> found =
+                Telemetry.observe(
+                        "openai",
+                        model,
+                        "chat",
+                        "batch:" + schemaName,
+                        usage -> {
+                            FileObject upload =
+                                    client.files()
+                                            .create(
+                                                    FileCreateParams.builder()
+                                                            .file(
+                                                                    jsonl.toString()
+                                                                            .getBytes(
+                                                                                    StandardCharsets
+                                                                                            .UTF_8))
+                                                            .purpose(FilePurpose.BATCH)
+                                                            .build());
+                            Batch batch =
+                                    client.batches()
+                                            .create(
+                                                    BatchCreateParams.builder()
+                                                            .inputFileId(upload.id())
+                                                            .endpoint(
+                                                                    BatchCreateParams.Endpoint
+                                                                            .V1_RESPONSES)
+                                                            .completionWindow(
+                                                                    BatchCreateParams
+                                                                            .CompletionWindow._24H)
+                                                            .build());
+                            long deadline = System.nanoTime() + LlmClient.batchTimeout().toNanos();
+                            while (!List.of("completed", "failed", "expired", "cancelled")
+                                    .contains(batch.status().toString())) {
+                                if (System.nanoTime() > deadline)
+                                    throw new LlmException(
+                                            "batch " + batch.id() + " did not finish in time",
+                                            "timeout",
+                                            false);
+                                try {
+                                    Thread.sleep(LlmClient.batchPoll());
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    throw new LlmException("batch polling interrupted");
+                                }
+                                batch = client.batches().retrieve(batch.id());
+                            }
+                            status[0] = batch.status().toString();
+                            Map<String, BatchItem> results = new HashMap<>();
+                            long[] totals = new long[3];
+                            for (Optional<String> fileId :
+                                    List.of(batch.outputFileId(), batch.errorFileId())) {
+                                if (fileId.isEmpty()) continue;
+                                String content;
+                                try (HttpResponse response = client.files().content(fileId.get())) {
+                                    content =
+                                            new String(
+                                                    response.body().readAllBytes(),
+                                                    StandardCharsets.UTF_8);
+                                } catch (IOException e) {
+                                    throw new LlmException(
+                                            "batch: could not read "
+                                                    + fileId.get()
+                                                    + ": "
+                                                    + e.getMessage());
+                                }
+                                for (String line : content.split("\n")) {
+                                    if (line.isBlank()) continue;
+                                    JsonNode item;
+                                    try {
+                                        item = Recipe.JSON.readTree(line);
+                                    } catch (JsonProcessingException e) {
+                                        throw new LlmException("batch: invalid output line");
+                                    }
+                                    String id = item.path("custom_id").asText();
+                                    JsonNode body = item.path("response").path("body");
+                                    if (!item.path("error").isNull()
+                                                    && !item.path("error").isMissingNode()
+                                            || item.path("response").path("status_code").asInt()
+                                                    != 200
+                                            || body.isMissingNode()) {
+                                        results.put(id, new BatchItem(id, null, "errored"));
+                                        continue;
+                                    }
+                                    JsonNode u = body.path("usage");
+                                    totals[0] += u.path("input_tokens").asLong();
+                                    totals[1] += u.path("output_tokens").asLong();
+                                    totals[2] +=
+                                            u.path("input_tokens_details")
+                                                    .path("cached_tokens")
+                                                    .asLong();
+                                    StringBuilder text = new StringBuilder();
+                                    for (JsonNode o : body.path("output"))
+                                        if ("message".equals(o.path("type").asText()))
+                                            for (JsonNode c : o.path("content"))
+                                                if ("output_text".equals(c.path("type").asText()))
+                                                    text.append(c.path("text").asText());
+                                    results.put(id, LlmClient.parseBatchItem(id, text.toString()));
+                                }
+                            }
+                            usage.set(totals[0], totals[1], totals[2], null);
+                            return results;
+                        });
+        String fallback = status[0].equals("completed") ? "missing" : status[0];
+        List<BatchItem> out = new ArrayList<>();
+        for (int i = 0; i < requests.size(); i++) {
+            BatchItem item = found.get("r" + i);
+            String id = requests.get(i).id();
+            out.add(
+                    item == null
+                            ? new BatchItem(id, null, fallback)
+                            : new BatchItem(id, item.value(), item.error()));
+        }
+        return out;
+    }
+
     @Override
     public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
         LOG.info(() -> "openai " + model + " -> stream (" + messages.size() + " messages)");

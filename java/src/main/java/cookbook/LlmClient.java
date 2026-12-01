@@ -27,6 +27,65 @@ public interface LlmClient {
      */
     void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta);
 
+    /**
+     * Many independent completeJson calls through the provider's batch API (cheaper, results within
+     * 24 h). Results come back in request order.
+     */
+    List<BatchItem> completeJsonBatch(List<BatchRequest> requests);
+
+    record BatchRequest(
+            String id, String system, String user, String schemaName, JsonNode schema) {}
+
+    /** value or error (errored, expired, canceled, llm_error, missing, ...). */
+    record BatchItem(String id, JsonNode value, String error) {}
+
+    /**
+     * completeJsonBatch for providers without a batch API (Ollama, mock): one call after the other.
+     */
+    static List<BatchItem> sequentialBatch(LlmClient llm, List<BatchRequest> requests) {
+        List<BatchItem> out = new java.util.ArrayList<>();
+        for (BatchRequest r : requests) {
+            try {
+                out.add(
+                        new BatchItem(
+                                r.id(),
+                                llm.completeJson(r.system(), r.user(), r.schemaName(), r.schema()),
+                                null));
+            } catch (LlmException e) {
+                out.add(new BatchItem(r.id(), null, e.code()));
+            }
+        }
+        return out;
+    }
+
+    /** BATCH_POLL_SECONDS (default 10) and BATCH_TIMEOUT_SECONDS (default 24 h). */
+    static java.time.Duration batchPoll() {
+        return java.time.Duration.ofMillis(
+                (long)
+                        (Double.parseDouble(
+                                        System.getenv().getOrDefault("BATCH_POLL_SECONDS", "10"))
+                                * 1000));
+    }
+
+    static java.time.Duration batchTimeout() {
+        return java.time.Duration.ofMillis(
+                (long)
+                        (Double.parseDouble(
+                                        System.getenv()
+                                                .getOrDefault("BATCH_TIMEOUT_SECONDS", "86400"))
+                                * 1000));
+    }
+
+    /** The JSON text of one batch result, or an llm_error item when there is none. */
+    static BatchItem parseBatchItem(String id, String text) {
+        if (text == null || text.isEmpty()) return new BatchItem(id, null, "llm_error");
+        try {
+            return new BatchItem(id, Recipe.JSON.readTree(text), null);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return new BatchItem(id, null, "llm_error");
+        }
+    }
+
     default Chat.Turn chat(String system, List<Chat.Message> messages) {
         return chat(system, messages, List.of());
     }

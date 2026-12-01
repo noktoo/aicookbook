@@ -2,7 +2,7 @@
 //   completeJson(system, user, schemaName, schema) -> one call with native structured output
 //   chat(system, messages, tools?)                 -> multi-turn conversation with optional tool use
 import Anthropic from "@anthropic-ai/sdk";
-import OpenAI from "openai";
+import OpenAI, { toFile } from "openai";
 import type { Json } from "./assets.js";
 import { observe, observeStream, type Usage } from "./telemetry.js";
 import { fnv1a32, tokenize } from "./text.js";
@@ -32,7 +32,46 @@ export interface LlmClient {
   embed(texts: string[]): Promise<number[][]>;
   /** The answer as text deltas, without tools. */
   streamText(system: string, messages: Message[]): AsyncIterable<string>;
+  /** Many independent completeJson calls through the provider's batch API (cheaper, results within 24 h). */
+  completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]>;
 }
+
+export interface BatchRequest {
+  id: string;
+  system: string;
+  user: string;
+  schema_name: string;
+  schema: Json;
+}
+/** In request order; value or error code (errored, expired, canceled, llm_error, missing, …). */
+export interface BatchItem {
+  id: string;
+  value: Json | null;
+  error: string | null;
+}
+
+/** completeJsonBatch for providers without a batch API (Ollama, mock): one call after the other. */
+export async function sequentialBatch(llm: LlmClient, requests: BatchRequest[]): Promise<BatchItem[]> {
+  const out: BatchItem[] = [];
+  for (const r of requests) {
+    try {
+      out.push({ id: r.id, value: await llm.completeJson(r.system, r.user, r.schema_name, r.schema), error: null });
+    } catch (e) {
+      if (!(e instanceof LlmError)) throw e;
+      out.push({ id: r.id, value: null, error: e.code });
+    }
+  }
+  return out;
+}
+
+/** BATCH_POLL_SECONDS (default 10) and BATCH_TIMEOUT_SECONDS (default 24 h, the providers' window). */
+const batchTiming = () => ({
+  pollMs: Number(process.env.BATCH_POLL_SECONDS ?? 10) * 1000,
+  timeoutMs: Number(process.env.BATCH_TIMEOUT_SECONDS ?? 86400) * 1000,
+});
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const parseOrError = (text: string | undefined): Omit<BatchItem, "id"> =>
+  text ? { value: JSON.parse(text) as Json, error: null } : { value: null, error: "llm_error" };
 
 export interface Embedder {
   embed(texts: string[]): Promise<number[][]>;
@@ -95,6 +134,48 @@ export class AnthropicClient implements LlmClient {
     const text = response.content.find((block) => block.type === "text");
     if (!text || text.type !== "text") throw new LlmError(`${schemaName}: no text block in response`);
     return JSON.parse(text.text) as Json;
+  }
+
+  /** Message Batches API: one batch, polled until it has ended, results matched by custom_id (r0, r1, ...). */
+  async completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]> {
+    const { pollMs, timeoutMs } = batchTiming();
+    const schemaName = requests[0]?.schema_name ?? "";
+    console.info(`anthropic ${this.model} -> batch of ${requests.length} (${schemaName})`);
+    const byId = await observe("anthropic", this.model, "chat", `batch:${schemaName}`, async (usage) => {
+      let batch = await this.client.messages.batches.create({
+        requests: requests.map((r, i) => ({
+          custom_id: `r${i}`,
+          params: {
+            model: this.model,
+            max_tokens: this.maxTokens,
+            system: r.system,
+            messages: [{ role: "user" as const, content: r.user }],
+            output_config: { format: { type: "json_schema" as const, schema: r.schema } },
+            ...anthropicCache(),
+          },
+        })),
+      });
+      const deadline = Date.now() + timeoutMs;
+      while (batch.processing_status !== "ended") {
+        if (Date.now() > deadline) throw new LlmError(`batch ${batch.id} did not end in time`, "timeout");
+        await sleep(pollMs);
+        batch = await this.client.messages.batches.retrieve(batch.id);
+      }
+      const found = new Map<string, Omit<BatchItem, "id">>();
+      const totals = [0, 0, 0, 0];
+      for await (const item of await this.client.messages.batches.results(batch.id)) {
+        if (item.result.type !== "succeeded") {
+          found.set(item.custom_id, { value: null, error: item.result.type });
+          continue;
+        }
+        anthropicUsage(item.result.message.usage).forEach((v, k) => (totals[k]! += v));
+        const text = item.result.message.content.find((b) => b.type === "text");
+        found.set(item.custom_id, parseOrError(text?.type === "text" ? text.text : undefined));
+      }
+      usage.set(totals[0], totals[1], totals[2], totals[3]);
+      return found;
+    });
+    return requests.map((r, i) => ({ id: r.id, ...(byId.get(`r${i}`) ?? { value: null, error: "missing" }) }));
   }
 
   async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
@@ -239,6 +320,79 @@ export class OpenAIClient implements LlmClient {
     return JSON.parse(response.output_text) as Json;
   }
 
+  /** Batch API: a JSONL file of /v1/responses requests, one batch, polled, output file matched by custom_id. */
+  async completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]> {
+    const { pollMs, timeoutMs } = batchTiming();
+    const schemaName = requests[0]?.schema_name ?? "";
+    console.info(`openai ${this.model} -> batch of ${requests.length} (${schemaName})`);
+    const jsonl = requests
+      .map((r, i) =>
+        JSON.stringify({
+          custom_id: `r${i}`,
+          method: "POST",
+          url: "/v1/responses",
+          body: {
+            model: this.model,
+            instructions: r.system,
+            input: r.user,
+            text: { format: { type: "json_schema", name: r.schema_name, schema: r.schema, strict: true } },
+          },
+        }),
+      )
+      .join("\n");
+    let status = "";
+    const byId = await observe("openai", this.model, "chat", `batch:${schemaName}`, async (usage) => {
+      const upload = await this.client.files.create({
+        file: await toFile(Buffer.from(jsonl), "batch.jsonl"),
+        purpose: "batch",
+      });
+      let batch = await this.client.batches.create({
+        input_file_id: upload.id,
+        endpoint: "/v1/responses",
+        completion_window: "24h",
+      });
+      const deadline = Date.now() + timeoutMs;
+      while (!["completed", "failed", "expired", "cancelled"].includes(batch.status)) {
+        if (Date.now() > deadline) throw new LlmError(`batch ${batch.id} did not finish in time`, "timeout");
+        await sleep(pollMs);
+        batch = await this.client.batches.retrieve(batch.id);
+      }
+      status = batch.status;
+      const found = new Map<string, Omit<BatchItem, "id">>();
+      let [input, output, cached] = [0, 0, 0];
+      for (const fileId of [batch.output_file_id, batch.error_file_id]) {
+        if (!fileId) continue;
+        for (const line of (await (await this.client.files.content(fileId)).text()).split("\n")) {
+          if (!line.trim()) continue;
+          const item = JSON.parse(line) as {
+            custom_id: string;
+            error?: unknown;
+            response?: { status_code: number; body?: OpenAIBatchBody };
+          };
+          const body = item.response?.body;
+          if (item.error || item.response?.status_code !== 200 || !body) {
+            found.set(item.custom_id, { value: null, error: "errored" });
+            continue;
+          }
+          input += body.usage?.input_tokens ?? 0;
+          output += body.usage?.output_tokens ?? 0;
+          cached += body.usage?.input_tokens_details?.cached_tokens ?? 0;
+          const text = (body.output ?? [])
+            .filter((o) => o.type === "message")
+            .flatMap((o) => o.content ?? [])
+            .filter((c) => c.type === "output_text")
+            .map((c) => c.text ?? "")
+            .join("");
+          found.set(item.custom_id, parseOrError(text));
+        }
+      }
+      usage.set(input, output, cached);
+      return found;
+    });
+    const fallback = status === "completed" ? "missing" : status;
+    return requests.map((r, i) => ({ id: r.id, ...(byId.get(`r${i}`) ?? { value: null, error: fallback }) }));
+  }
+
   async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
     console.info(`openai ${this.model} -> chat (${messages.length} messages)`);
     const response = await observe("openai", this.model, "chat", null, async (usage) => {
@@ -286,6 +440,12 @@ export class OpenAIClient implements LlmClient {
       }
     });
   }
+}
+
+/** The raw /v1/responses body inside a batch output line. */
+interface OpenAIBatchBody {
+  output?: { type: string; content?: { type: string; text?: string }[] }[];
+  usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } };
 }
 
 /** Neutral messages -> Responses API input items (function_call / function_call_output). */
@@ -347,6 +507,11 @@ export class OllamaClient implements LlmClient {
     } catch {
       throw new LlmError(`${schemaName}: output is not JSON`);
     }
+  }
+
+  /** No batch API; local models cost nothing per token anyway. */
+  completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]> {
+    return sequentialBatch(this, requests);
   }
 
   async chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn> {
@@ -560,6 +725,10 @@ export class WithEmbeddings implements LlmClient {
     return this.llm.streamText(system, messages);
   }
 
+  completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]> {
+    return this.llm.completeJsonBatch(requests);
+  }
+
   embed(texts: string[]): Promise<number[][]> {
     this.embedder ??= this.makeEmbedder();
     return this.embedder.embed(texts);
@@ -595,6 +764,11 @@ export class MockClient implements LlmClient {
   async completeJson(system: string, user: string, schemaName: string): Promise<Json> {
     this.calls.push({ schemaName, system, user });
     return this.next<Json>(schemaName);
+  }
+
+  /** Replays like completeJson, request by request (so batch and non-batch runs share fixtures). */
+  completeJsonBatch(requests: BatchRequest[]): Promise<BatchItem[]> {
+    return sequentialBatch(this, requests);
   }
 
   async chat(system: string, messages: Message[]): Promise<Turn> {

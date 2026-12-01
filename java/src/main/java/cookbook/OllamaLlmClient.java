@@ -125,6 +125,12 @@ public final class OllamaLlmClient implements LlmClient {
         return new Chat.Turn(content.isEmpty() ? null : content, calls);
     }
 
+    /** No batch API; local models cost nothing per token anyway. */
+    @Override
+    public List<BatchItem> completeJsonBatch(List<BatchRequest> requests) {
+        return LlmClient.sequentialBatch(this, requests);
+    }
+
     @Override
     public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
         LOG.info(() -> "ollama " + model + " -> stream (" + messages.size() + " messages)");

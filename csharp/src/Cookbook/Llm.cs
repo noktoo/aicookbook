@@ -43,6 +43,45 @@ public interface ILlmClient : IEmbedder
     /// <summary>The answer as text deltas, without tools.</summary>
     IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Many independent CompleteJson calls through the provider's batch API (cheaper, results within 24 h).</summary>
+    Task<IReadOnlyList<BatchItem>> CompleteJsonBatchAsync(IReadOnlyList<BatchRequest> requests,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed record BatchRequest(string Id, string System, string User, string SchemaName, JsonElement Schema);
+
+/// <summary>In request order; Value or Error (errored, expired, canceled, llm_error, missing, ...).</summary>
+public sealed record BatchItem(string Id, JsonElement? Value, string? Error);
+
+public static class Batches
+{
+    /// <summary>CompleteJsonBatch for providers without a batch API (Ollama, mock): one call after the other.</summary>
+    public static async Task<IReadOnlyList<BatchItem>> SequentialAsync(ILlmClient llm, IReadOnlyList<BatchRequest> requests,
+        CancellationToken ct = default)
+    {
+        var items = new List<BatchItem>();
+        foreach (var r in requests)
+        {
+            try
+            {
+                items.Add(new BatchItem(r.Id, await llm.CompleteJsonAsync(r.System, r.User, r.SchemaName, r.Schema, ct), null));
+            }
+            catch (LlmException e)
+            {
+                items.Add(new BatchItem(r.Id, null, e.Code));
+            }
+        }
+        return items;
+    }
+
+    /// <summary>BATCH_POLL_SECONDS (default 10) and BATCH_TIMEOUT_SECONDS (default 24 h, the providers' window).</summary>
+    public static (TimeSpan Poll, TimeSpan Timeout) Timing() => (
+        TimeSpan.FromSeconds(double.Parse(Environment.GetEnvironmentVariable("BATCH_POLL_SECONDS") ?? "10", System.Globalization.CultureInfo.InvariantCulture)),
+        TimeSpan.FromSeconds(double.Parse(Environment.GetEnvironmentVariable("BATCH_TIMEOUT_SECONDS") ?? "86400", System.Globalization.CultureInfo.InvariantCulture)));
+
+    public static (JsonElement? Value, string? Error) Parse(string? text) =>
+        string.IsNullOrEmpty(text) ? (null, "llm_error") : (JsonDocument.Parse(text).RootElement.Clone(), null);
 }
 
 /// <summary>The provider failed or did not return a usable answer. <c>Retryable</c> marks transient errors.</summary>
@@ -138,6 +177,9 @@ public sealed class WithEmbeddings(ILlmClient llm, Func<IEmbedder> makeEmbedder)
     public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
         CancellationToken cancellationToken = default) => llm.StreamTextAsync(system, messages, cancellationToken);
 
+    public Task<IReadOnlyList<BatchItem>> CompleteJsonBatchAsync(IReadOnlyList<BatchRequest> requests,
+        CancellationToken cancellationToken = default) => llm.CompleteJsonBatchAsync(requests, cancellationToken);
+
     public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
         _embedder.Value.EmbedAsync(texts, cancellationToken);
 }
@@ -188,6 +230,10 @@ public sealed class MockLlmClient : ILlmClient
         }
         return Task.FromResult(Json.Deserialize<Turn>(Next("chat")));
     }
+
+    /// <summary>Replays like CompleteJson, request by request (so batch and non-batch runs share fixtures).</summary>
+    public Task<IReadOnlyList<BatchItem>> CompleteJsonBatchAsync(IReadOnlyList<BatchRequest> requests,
+        CancellationToken cancellationToken = default) => Batches.SequentialAsync(this, requests, cancellationToken);
 
     /// <summary>Replays mock.stream: one array of text chunks per call.</summary>
     public async IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
