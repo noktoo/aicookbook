@@ -75,4 +75,19 @@ public class OllamaTests
         Assert.Equal("model_not_found", error.Code);
         Assert.Contains("ollama pull qwen3:8b", error.Message);
     }
+
+    [Fact]
+    public async Task StreamTextReadsNdjson()
+    {
+        var fake = new FakeOllama(
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"done\":false}\n" +
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"lo\"},\"done\":false}\n" +
+            "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"prompt_eval_count\":4,\"eval_count\":2}\n");
+        var llm = new OllamaLlmClient("qwen3:8b", "http://ollama.test", new HttpClient(fake));
+        var deltas = new List<string>();
+        await foreach (var delta in llm.StreamTextAsync("sys", [ChatMessage.User("hi")])) deltas.Add(delta);
+        Assert.Equal(new[] { "Hel", "lo" }, deltas);
+        AssertJson("""{"model":"qwen3:8b","stream":true,"messages":[{"role":"system","content":"sys"},{"role":"user","content":"hi"}]}""",
+            fake.Seen[0].Body);
+    }
 }

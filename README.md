@@ -8,7 +8,7 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 
 ```text
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
-recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus tools.json / data/ where needed)
+recipes/building-blocks/<b>/  the eight building blocks (same asset layout, plus tools.json / data/ where needed)
 recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
 recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG, hybrid retrieval)
 recipes/agents/               agent levels 4-5: harness and multi-agent, shared knowledge base and billing API
@@ -43,6 +43,7 @@ angular/                      UI client for the HTTP contract (no API keys in th
 | [05 · Control](recipes/building-blocks/05-control) | LLM classifies, code decides | ✅ | ✅ | ✅ | ✅ |
 | [06 · Recovery](recipes/building-blocks/06-recovery) | retry with backoff, degrade, fall back | ✅ | ✅ | ✅ | ✅ |
 | [07 · Feedback](recipes/building-blocks/07-feedback) | asynchronous human approval | ✅ | ✅ | ✅ | ✅ |
+| [08 · Streaming](recipes/building-blocks/08-streaming) | the answer as text deltas, SSE to the UI | ✅ | ✅ | ✅ | ✅ |
 
 | MCP | Shows | Python | TS | C# | Java |
 |-----|-------|:------:|:--:|:--:|:----:|

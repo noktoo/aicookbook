@@ -1,6 +1,7 @@
 // Local models via Ollama's native /api/chat: JSON schema in "format", function tools. Plain HTTP, no SDK.
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -141,6 +142,32 @@ public sealed class OllamaLlmClient : ILlmClient
         return output;
     }
 
+    public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"ollama {_model} -> stream ({messages.Count} messages)");
+        var all = new JsonArray(Text("system", system));
+        foreach (var m in ToOllama(messages)) all.Add(m);
+        var body = new JsonObject { ["model"] = _model, ["messages"] = all, ["stream"] = true };
+        if (_think is not null) body["think"] = _think.DeepClone();
+        return Telemetry.ObserveStreamAsync("ollama", _model, (usage, ct) => Deltas(body, usage, ct), cancellationToken);
+    }
+
+    /// <summary>NDJSON: one JSON object per line, the last one has done: true and the token counts.</summary>
+    private async IAsyncEnumerable<string> Deltas(JsonObject body, Usage usage, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        using var response = await OpenAsync("/api/chat", body, "stream", _model, cancellationToken);
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken), Encoding.UTF8);
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            var chunk = JsonNode.Parse(line)!.AsObject();
+            if ((string?)chunk["error"] is { } error) throw new LlmException($"Ollama: {error}", "stream_error");
+            if ((string?)chunk["message"]?["content"] is { Length: > 0 } text) yield return text;
+            if ((bool?)chunk["done"] == true) usage.Set((long?)chunk["prompt_eval_count"], (long?)chunk["eval_count"]);
+        }
+    }
+
     public async Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default)
     {
         Console.Error.WriteLine($"ollama {_embeddingModel} -> embed ({texts.Count} texts)");
@@ -168,11 +195,21 @@ public sealed class OllamaLlmClient : ILlmClient
 
     private async Task<JsonObject> RequestAsync(string path, JsonObject body, string what, string model, CancellationToken cancellationToken)
     {
+        using var response = await OpenAsync(path, body, what, model, cancellationToken);
+        return JsonNode.Parse(await response.Content.ReadAsStringAsync(cancellationToken))!.AsObject();
+    }
+
+    /// <summary>POST and return the response once the headers arrived and the status is OK; HTTP and connection errors become LlmException.</summary>
+    private async Task<HttpResponseMessage> OpenAsync(string path, JsonObject body, string what, string model, CancellationToken cancellationToken)
+    {
         HttpResponseMessage response;
         try
         {
-            using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-            response = await _http.PostAsync($"{_host}{path}", content, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{_host}{path}")
+            {
+                Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+            };
+            response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -182,12 +219,10 @@ public sealed class OllamaLlmClient : ILlmClient
         {
             throw new LlmException($"Ollama not reachable at {_host} (is `ollama serve` running?)", "unreachable");
         }
-
+        if (response.IsSuccessStatusCode) return response;
         using (response)
         {
-            var text = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (!response.IsSuccessStatusCode) throw HttpError((int)response.StatusCode, text, model);
-            return JsonNode.Parse(text)!.AsObject();
+            throw HttpError((int)response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken), model);
         }
     }
 

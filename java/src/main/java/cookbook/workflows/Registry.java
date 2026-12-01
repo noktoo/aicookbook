@@ -8,6 +8,7 @@ import cookbook.Recipe;
 import cookbook.blocks.Control;
 import cookbook.blocks.Feedback;
 import cookbook.blocks.Intelligence;
+import cookbook.blocks.Streaming;
 import cookbook.blocks.Memory;
 import cookbook.blocks.Recovery;
 import cookbook.blocks.Tools;
@@ -57,6 +58,7 @@ public final class Registry {
         workflows.put("bb-05-control", wrap(Control.Input.class, Control::run));
         workflows.put("bb-06-recovery", wrap(Recovery.Input.class, Recovery::run));
         workflows.put("bb-07-feedback", wrap(Feedback.Input.class, Feedback::run));
+        workflows.put("bb-08-streaming", wrap(Streaming.Input.class, (llm, in) -> Streaming.run(llm, in)));
         workflows.put("mcp-agent", wrap(cookbook.mcp.Agent.Input.class, cookbook.mcp.Agent::run));
         workflows.put("kb-agentic-rag", wrap(cookbook.knowledge.AgenticRag.Input.class, cookbook.knowledge.AgenticRag::run));
         workflows.put("kb-hybrid-retrieval", wrap(cookbook.knowledge.HybridRetrieval.Input.class, cookbook.knowledge.HybridRetrieval::run));

@@ -1,13 +1,14 @@
 // HTTP contract for UI clients (see docs/porting-guide.md, section 5).
 //   GET  /api/recipes
 //   POST /api/recipes/{id}/run   body: input JSON
+//   POST /api/recipes/{id}/stream body: input JSON -> text/event-stream: "delta" {text}*, then "done" {result} or "error" {error}
 // API keys stay on the server; the browser never talks to an LLM provider directly.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Recipe, type Json } from "./assets.js";
 import { createClient, LlmError, type LlmClient } from "./llm.js";
-import { WORKFLOWS, recipePath, runWorkflow } from "./workflows/index.js";
+import { STREAMS, WORKFLOWS, recipePath, runWorkflow } from "./workflows/index.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -18,8 +19,38 @@ export function listRecipes(): Json[] {
     // Evals default to their golden set, so their example input is empty
     const { today: _today, ...example } = recipe.cases()[0]!.input;
     const input_example = id.startsWith("eval-") ? {} : example;
-    return { id, title: heading.replace(/^#\s*/, ""), input_example };
+    return { id, title: heading.replace(/^#\s*/, ""), input_example, streams: id in STREAMS };
   });
+}
+
+/** Streams the recipe's deltas as Server-Sent Events. Stops the upstream call when the client disconnects. */
+async function sendStream(res: ServerResponse, deltas: AsyncIterable<string>): Promise<void> {
+  const iterator = deltas[Symbol.asyncIterator]();
+  let closed = false;
+  res.on("close", () => {
+    if (res.writableFinished) return;
+    closed = true;
+    void iterator.return?.();
+  });
+  const event = (name: string, data: unknown) => res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+  const first = await iterator.next(); // an error before the first delta still gets a normal HTTP status
+  res.writeHead(200, {
+    "content-type": "text/event-stream; charset=utf-8",
+    "cache-control": "no-cache",
+    "x-accel-buffering": "no",
+  });
+  const parts: string[] = [];
+  try {
+    for (let step = first; !step.done && !closed; step = await iterator.next()) {
+      parts.push(step.value);
+      event("delta", { text: step.value });
+    }
+    if (!closed) event("done", { result: { answer: parts.join(""), chunks: parts.length } });
+  } catch (error) {
+    console.error(error);
+    event("error", { error: error instanceof LlmError ? error.message : "internal error" });
+  }
+  res.end();
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -52,6 +83,14 @@ export function createApp(llmFactory: () => LlmClient = () => createClient()) {
         if (!(id in WORKFLOWS)) return send(res, 404, { error: `unknown recipe ${id}` });
         const input = await readJson(req);
         return send(res, 200, await runWorkflow(id, llmFactory(), input));
+      }
+      const streamMatch = /^\/api\/recipes\/([\w-]+)\/stream$/.exec(url.pathname);
+      if (req.method === "POST" && streamMatch) {
+        const stream = STREAMS[streamMatch[1]!];
+        if (!stream) return send(res, 404, { error: `recipe ${streamMatch[1]} does not stream` });
+        const input = await readJson(req);
+        if (typeof input.prompt !== "string") return send(res, 400, { error: "prompt must be a string" });
+        return await sendStream(res, stream(llmFactory(), input as never));
       }
       send(res, 404, { error: "not found" });
     } catch (error) {

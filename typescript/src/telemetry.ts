@@ -70,6 +70,36 @@ export function observe<T>(
   });
 }
 
+/** observe() for a stream: the span stays open until the last delta (or an error / early return by the consumer). */
+export async function* observeStream(
+  provider: string, model: string, source: (usage: Usage) => AsyncIterable<string>,
+): AsyncGenerator<string> {
+  const span = tracer.startSpan(`chat ${model}`, {
+    kind: SpanKind.CLIENT,
+    attributes: { "gen_ai.provider.name": provider, "gen_ai.operation.name": "chat", "gen_ai.request.model": model },
+  });
+  const usage = new Usage();
+  const start = performance.now();
+  let error: string | null = null;
+  try {
+    yield* source(usage);
+  } catch (e) {
+    error = (e as { code?: string }).code ?? (e as Error).name ?? "Error";
+    span.setAttribute("error.type", error);
+    span.setStatus({ code: SpanStatusCode.ERROR });
+    throw e;
+  } finally {
+    if (usage.input_tokens !== null) span.setAttribute("gen_ai.usage.input_tokens", usage.input_tokens);
+    if (usage.output_tokens !== null) span.setAttribute("gen_ai.usage.output_tokens", usage.output_tokens);
+    span.end();
+    const call: LlmCall = {
+      provider, model, operation: "chat", schema_name: null, input_tokens: usage.input_tokens,
+      output_tokens: usage.output_tokens, duration_ms: performance.now() - start, error,
+    };
+    for (const listener of [...listeners]) listener(call);
+  }
+}
+
 export interface Pricing {
   as_of: string;
   models: Record<string, { input_per_mtok: number; output_per_mtok: number }>;

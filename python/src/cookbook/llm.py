@@ -6,6 +6,7 @@ Two operations cover every recipe:
     one call with native structured output
 - embed(texts) -> list of vectors
     embeddings for retrieval (OpenAI, Ollama, or the deterministic hash embedder; Anthropic has none)
+- stream_text(system, messages) -> iterator of text deltas (no tools), for UIs that show the answer as it arrives
 - chat(system, messages, tools=None) -> Turn
     multi-turn conversation with optional tool use, in a provider-neutral message format:
       {"role": "user" | "assistant", "content": str}
@@ -23,7 +24,8 @@ import os
 import urllib.error
 import urllib.request
 from collections import deque
-from typing import Any, Callable, Protocol
+from collections.abc import Callable, Iterator
+from typing import Any, Protocol
 
 from cookbook.telemetry import observe
 from cookbook.text import fnv1a32, tokenize
@@ -47,6 +49,8 @@ class LlmClient(Protocol):
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn: ...
 
     def embed(self, texts: list[str]) -> list[list[float]]: ...
+
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]: ...
 
 
 class Embedder(Protocol):
@@ -117,6 +121,14 @@ class AnthropicClient:
         return {"text": "".join(texts) if texts else None, "tool_calls": calls}
 
 
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
+        with observe("anthropic", self._model, "chat") as usage, self._client.messages.stream(
+            model=self._model, max_tokens=self._max_tokens, system=system, messages=_to_anthropic(messages)
+        ) as stream:
+            yield from stream.text_stream
+            final = stream.get_final_message()
+            usage.set(final.usage.input_tokens, final.usage.output_tokens)
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         raise LlmError("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
                        code="embeddings_unsupported")
@@ -160,6 +172,17 @@ class OpenAIClient:
             response = self._client.embeddings.create(model=self._embedding_model, input=texts)
             usage.set(response.usage.prompt_tokens if response.usage else None, 0)
         return [list(item.embedding) for item in sorted(response.data, key=lambda d: d.index)]
+
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
+        with observe("openai", self._model, "chat") as usage:
+            events = self._client.responses.create(
+                model=self._model, instructions=system, input=_to_openai(messages), stream=True
+            )
+            for event in events:
+                if event.type == "response.output_text.delta":
+                    yield event.delta
+                elif event.type == "response.completed":
+                    usage.set(*_openai_usage(event.response))
 
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("openai %s -> %s", self._model, schema_name)
@@ -287,6 +310,27 @@ class OllamaClient:
             usage.set(payload.get("prompt_eval_count"), 0)
         return [list(map(float, v)) for v in payload.get("embeddings") or []]
 
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
+        """POST /api/chat with stream: true; Ollama answers with one JSON object per line."""
+        body: Json = {"model": self._model, "messages": [{"role": "system", "content": system}, *_to_ollama(messages)],
+                      "stream": True}
+        if self._think is not None:
+            body["think"] = self._think
+        with observe("ollama", self._model, "chat") as usage:
+            response = self._open("/api/chat", body, "stream")
+            with response:
+                for line in response:
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line)
+                    if chunk.get("error"):
+                        raise LlmError(f"Ollama: {chunk['error']}", code="stream_error")
+                    text = (chunk.get("message") or {}).get("content")
+                    if text:
+                        yield text
+                    if chunk.get("done"):
+                        usage.set(chunk.get("prompt_eval_count"), chunk.get("eval_count"))
+
     def _post(self, body: Json, what: str, usage: Any) -> Json:
         if self._think is not None:
             body["think"] = self._think
@@ -297,23 +341,26 @@ class OllamaClient:
         return payload.get("message") or {}
 
     def _request(self, path: str, body: Json, what: str) -> Json:
+        with self._open(path, body, what) as response:
+            return json.loads(response.read())
+
+    def _open(self, path: str, body: Json, what: str) -> Any:
+        """POST and return the open response; HTTP and connection errors become LlmError."""
         headers = {"content-type": "application/json"}
         if self._api_key:
             headers["authorization"] = f"Bearer {self._api_key}"
         request = urllib.request.Request(f"{self._host}{path}", json.dumps(body).encode(), headers, method="POST")
         try:
-            with urllib.request.urlopen(request, timeout=self._timeout) as response:
-                payload = json.loads(response.read())
+            return urllib.request.urlopen(request, timeout=self._timeout)
         except urllib.error.HTTPError as e:
-            raise _ollama_http_error(e.code, e.read().decode("utf-8", "replace"), self._model) from e
+            model = self._embedding_model if path == "/api/embed" else self._model
+            raise _ollama_http_error(e.code, e.read().decode("utf-8", "replace"), model) from e
         except TimeoutError as e:
             raise LlmError(f"{what}: Ollama timed out after {self._timeout}s", code="timeout", retryable=True) from e
         except urllib.error.URLError as e:
             if isinstance(e.reason, TimeoutError):
                 raise LlmError(f"{what}: Ollama timed out", code="timeout", retryable=True) from e
             raise LlmError(f"Ollama not reachable at {self._host} (is `ollama serve` running?)", code="unreachable") from e
-        return payload
-
 
 def _ollama_think(value: str | None) -> bool | str | None:
     """OLLAMA_THINK: unset = model default, true/false, or a model-defined level such as "low"."""
@@ -394,6 +441,9 @@ class WithEmbeddings:
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         return self._llm.chat(system, messages, tools)
 
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
+        return self._llm.stream_text(system, messages)
+
     def embed(self, texts: list[str]) -> list[list[float]]:
         if self._embedder is None:
             self._embedder = self._make_embedder()
@@ -430,6 +480,11 @@ class MockClient:
     def chat(self, system: str, messages: list[Message], tools: list[Json] | None = None) -> Turn:
         self.calls.append(("chat", system, json.loads(json.dumps(messages))))
         return self._next("chat")
+
+    def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
+        """Replays mock["stream"]: one list of text chunks per call."""
+        self.calls.append(("stream", system, json.loads(json.dumps(messages))))
+        yield from self._next("stream")
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         """Always the hash embedder: fixtures stay small and deterministic."""

@@ -17,7 +17,7 @@ afterAll(() => void app.close());
 describe("HTTP contract", () => {
   it("lists recipes with title and example input", async () => {
     const recipes = await (await fetch(`${base}/api/recipes`)).json();
-    expect(recipes).toHaveLength(20);
+    expect(recipes).toHaveLength(21);
     expect(recipes[5]).toMatchObject({ id: "eval-routing-accuracy", input_example: {} });
     expect(recipes[0]).toMatchObject({ id: "01-prompt-chaining", title: "01 · Prompt chaining" });
     expect(recipes[0].input_example).not.toHaveProperty("today");
@@ -34,5 +34,45 @@ describe("HTTP contract", () => {
   it("rejects invalid JSON and unknown recipes", async () => {
     expect((await fetch(`${base}/api/recipes/03-parallelization/run`, { method: "POST", body: "{" })).status).toBe(400);
     expect((await fetch(`${base}/api/recipes/99-nope/run`, { method: "POST", body: "{}" })).status).toBe(404);
+  });
+});
+
+describe("SSE streaming", () => {
+  const streaming = createApp(() => new MockClient({ stream: [["Hel", "lo"]] }));
+  let url = "";
+
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => streaming.listen(0, "127.0.0.1", resolve));
+    url = `http://127.0.0.1:${(streaming.address() as AddressInfo).port}/api/recipes`;
+  });
+  afterAll(() => void streaming.close());
+
+  it("sends delta events, then done with the result", async () => {
+    const res = await fetch(`${url}/bb-08-streaming/stream`, { method: "POST", body: JSON.stringify({ prompt: "hi" }) });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(await res.text()).toBe(
+      'event: delta\ndata: {"text":"Hel"}\n\n' +
+        'event: delta\ndata: {"text":"lo"}\n\n' +
+        'event: done\ndata: {"result":{"answer":"Hello","chunks":2}}\n\n',
+    );
+  });
+
+  it("marks streaming recipes and rejects the others", async () => {
+    const recipes = (await (await fetch(url)).json()) as { id: string; streams: boolean }[];
+    expect(recipes.filter((r) => r.streams).map((r) => r.id)).toEqual(["bb-08-streaming"]);
+    expect((await fetch(`${url}/bb-01-intelligence/stream`, { method: "POST", body: "{}" })).status).toBe(404);
+    expect((await fetch(`${url}/bb-08-streaming/stream`, { method: "POST", body: "{}" })).status).toBe(400);
+  });
+
+  it("maps a provider error before the first delta to 502", async () => {
+    const failing = createApp(() => new MockClient({ stream: [{ $error: "overloaded" }] }));
+    await new Promise<void>((resolve) => failing.listen(0, "127.0.0.1", resolve));
+    const port = (failing.address() as AddressInfo).port;
+    const res = await fetch(`http://127.0.0.1:${port}/api/recipes/bb-08-streaming/stream`, {
+      method: "POST", body: JSON.stringify({ prompt: "hi" }),
+    });
+    expect(res.status).toBe(502);
+    failing.close();
   });
 });

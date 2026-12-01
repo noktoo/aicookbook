@@ -1,6 +1,7 @@
 // Minimal provider abstraction (see docs/porting-guide.md):
 //   CompleteJsonAsync(system, user, schemaName, schema) -> one call with native structured output
 //   ChatAsync(system, messages, tools?)                 -> multi-turn conversation with optional tool use
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
@@ -37,6 +38,10 @@ public interface ILlmClient : IEmbedder
         CancellationToken cancellationToken = default);
 
     Task<Turn> ChatAsync(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>The answer as text deltas, without tools.</summary>
+    IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
         CancellationToken cancellationToken = default);
 }
 
@@ -126,6 +131,9 @@ public sealed class WithEmbeddings(ILlmClient llm, Func<IEmbedder> makeEmbedder)
     public Task<Turn> ChatAsync(string system, IReadOnlyList<ChatMessage> messages, IReadOnlyList<ToolDefinition>? tools = null,
         CancellationToken cancellationToken = default) => llm.ChatAsync(system, messages, tools, cancellationToken);
 
+    public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
+        CancellationToken cancellationToken = default) => llm.StreamTextAsync(system, messages, cancellationToken);
+
     public Task<IReadOnlyList<double[]>> EmbedAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken = default) =>
         _embedder.Value.EmbedAsync(texts, cancellationToken);
 }
@@ -175,6 +183,23 @@ public sealed class MockLlmClient : ILlmClient
             ChatCalls.Add(messages.ToList());
         }
         return Task.FromResult(Json.Deserialize<Turn>(Next("chat")));
+    }
+
+    /// <summary>Replays mock.stream: one array of text chunks per call.</summary>
+    public async IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        lock (Calls)
+        {
+            Calls.Add(("stream", system, JsonSerializer.Serialize(messages, Json.Options)));
+            ChatCalls.Add(messages.ToList());
+        }
+        var chunks = Next("stream");
+        foreach (var chunk in chunks.EnumerateArray())
+        {
+            await Task.Yield();
+            yield return chunk.GetString()!;
+        }
     }
 
     /// <summary>Always the hash embedder: fixtures stay small and deterministic.</summary>

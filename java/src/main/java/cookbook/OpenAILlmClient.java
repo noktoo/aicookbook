@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
 import com.openai.core.JsonValue;
+import com.openai.core.http.StreamResponse;
 import com.openai.models.embeddings.CreateEmbeddingResponse;
 import com.openai.models.embeddings.Embedding;
 import com.openai.models.embeddings.EmbeddingCreateParams;
@@ -16,9 +17,11 @@ import com.openai.models.responses.ResponseFormatTextJsonSchemaConfig;
 import com.openai.models.responses.ResponseFunctionToolCall;
 import com.openai.models.responses.ResponseInputItem;
 import com.openai.models.responses.ResponseOutputItem;
+import com.openai.models.responses.ResponseStreamEvent;
 import com.openai.models.responses.ResponseTextConfig;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
@@ -119,6 +122,23 @@ public final class OpenAILlmClient implements LlmClient {
     }
 
     /** Neutral messages -> Responses API items (function_call / function_call_output). */
+    @Override
+    public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
+        LOG.info(() -> "openai " + model + " -> stream (" + messages.size() + " messages)");
+        ResponseCreateParams params = ResponseCreateParams.builder()
+                .model(model).instructions(system).inputOfResponse(toOpenAI(messages)).build();
+        Telemetry.observe("openai", model, "chat", null, usage -> {
+            try (StreamResponse<ResponseStreamEvent> stream = client.responses().createStreaming(params)) {
+                stream.stream().forEach(event -> {
+                    event.outputTextDelta().ifPresent(delta -> onDelta.accept(delta.delta()));
+                    event.completed().flatMap(done -> done.response().usage())
+                            .ifPresent(u -> usage.set(u.inputTokens(), u.outputTokens()));
+                });
+            }
+            return null;
+        });
+    }
+
     private static List<ResponseInputItem> toOpenAI(List<Chat.Message> messages) {
         List<ResponseInputItem> items = new ArrayList<>();
         for (Chat.Message message : messages) {

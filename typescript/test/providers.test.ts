@@ -14,14 +14,14 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-async function fakeApi(responseBody: unknown) {
+async function fakeApi(responseBody: unknown, contentType = "application/json") {
   const seen: { path: string; body: Record<string, unknown> }[] = [];
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(chunk as Buffer);
     seen.push({ path: req.url ?? "", body: JSON.parse(Buffer.concat(chunks).toString()) });
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify(responseBody));
+    res.writeHead(200, { "content-type": contentType });
+    res.end(typeof responseBody === "string" ? responseBody : JSON.stringify(responseBody));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -195,6 +195,71 @@ describe("provider adapters", () => {
       expect(await new OllamaClient(undefined, api.url).embed(["a", "b"])).toEqual([[0.6, 0.8], [1, 0]]);
       expect(api.seen[0]!.path).toBe("/api/embed");
       expect(api.seen[0]!.body).toEqual({ model: "embeddinggemma", input: ["a", "b"] });
+    } finally {
+      api.close();
+    }
+  });
+
+  const collect = async (deltas: AsyncIterable<string>) => {
+    const out: string[] = [];
+    for await (const d of deltas) out.push(d);
+    return out;
+  };
+  const sse = (...events: [string, unknown][]) => events.map(([name, data]) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`).join("");
+  const hi: Message[] = [{ role: "user", content: "hi" }];
+
+  it("anthropic streamText yields text deltas", async () => {
+    const message = { id: "msg_1", type: "message", role: "assistant", model: "claude-sonnet-5-5", content: [],
+      stop_reason: null, stop_sequence: null, usage: { input_tokens: 5, output_tokens: 1 } };
+    const delta = (text: string) => ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }] as [string, unknown];
+    const api = await fakeApi(sse(
+      ["message_start", { type: "message_start", message }],
+      ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }],
+      delta("Hel"), delta("lo"),
+      ["content_block_stop", { type: "content_block_stop", index: 0 }],
+      ["message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 2 } }],
+      ["message_stop", { type: "message_stop" }],
+    ), "text/event-stream");
+    try {
+      const llm = new AnthropicClient(undefined, new Anthropic({ apiKey: "test", baseURL: api.url, maxRetries: 0 }));
+      expect(await collect(llm.streamText("sys", hi))).toEqual(["Hel", "lo"]);
+      expect(api.seen[0]!.body).toMatchObject({ stream: true, system: "sys" });
+    } finally {
+      api.close();
+    }
+  });
+
+  it("openai streamText yields output_text deltas", async () => {
+    const base = { type: "response.output_text.delta", item_id: "m1", output_index: 0, content_index: 0, logprobs: [] };
+    const api = await fakeApi(sse(
+      ["response.output_text.delta", { ...base, delta: "Hel", sequence_number: 1 }],
+      ["response.output_text.delta", { ...base, delta: "lo", sequence_number: 2 }],
+      ["response.completed", { type: "response.completed", sequence_number: 3, response: {
+        id: "resp_1", object: "response", created_at: 0, model: "gpt-5.4-mini", output: [], status: "completed",
+        usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 } } }],
+    ), "text/event-stream");
+    try {
+      const llm = new OpenAIClient(undefined, new OpenAI({ apiKey: "test", baseURL: `${api.url}/v1`, maxRetries: 0 }));
+      expect(await collect(llm.streamText("sys", hi))).toEqual(["Hel", "lo"]);
+      expect(api.seen[0]!.body).toMatchObject({ stream: true, instructions: "sys" });
+    } finally {
+      api.close();
+    }
+  });
+
+  it("ollama streamText reads NDJSON", async () => {
+    const lines = [
+      { model: "qwen3:8b", message: { role: "assistant", content: "Hel" }, done: false },
+      { model: "qwen3:8b", message: { role: "assistant", content: "lo" }, done: false },
+      { model: "qwen3:8b", message: { role: "assistant", content: "" }, done: true, prompt_eval_count: 4, eval_count: 2 },
+    ];
+    const api = await fakeApi(lines.map((l) => JSON.stringify(l) + "\n").join(""), "application/x-ndjson");
+    try {
+      expect(await collect(new OllamaClient(undefined, api.url).streamText("sys", hi))).toEqual(["Hel", "lo"]);
+      expect(api.seen[0]!.path).toBe("/api/chat");
+      expect(api.seen[0]!.body).toEqual({
+        model: "qwen3:8b", stream: true, messages: [{ role: "system", content: "sys" }, { role: "user", content: "hi" }],
+      });
     } finally {
       api.close();
     }

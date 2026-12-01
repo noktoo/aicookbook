@@ -18,5 +18,6 @@ Decisions that shape this repository, in the format: context, decision, alternat
 | [0012](0012-embeddings-and-hash-embedder.md) | Embeddings in the LLM abstraction, a deterministic hash embedder for tests, an LLM reranker | Accepted |
 | [0013](0013-agent-runtime-without-agent-sdk.md) | Agent harness and subagents as plain code around the neutral loop, policies as hooks | Accepted |
 | [0014](0014-telemetry-with-otel-api-and-pricing-table.md) | Telemetry with the OpenTelemetry API only, a listener hook and a versioned price table | Accepted |
+| [0015](0015-streaming-as-a-client-method-and-sse.md) | Streaming as a client method next to chat, Server-Sent Events to the UI | Accepted |
 
 Template: [template.md](template.md)

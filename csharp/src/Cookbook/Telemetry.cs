@@ -1,6 +1,7 @@
 // Usage, cost and tracing for every LLM call: OpenTelemetry GenAI spans (via System.Diagnostics.Activity) plus a
 // listener hook (e.g. UsageMeter). Without a listener on the ActivitySource (an OpenTelemetry SDK with
 // AddSource("polyglot-ai-cookbook")) no activity is created; with one, spans follow the GenAI semantic conventions.
+using System.Runtime.CompilerServices;
 using System.Diagnostics;
 using System.Text.Json;
 
@@ -31,6 +32,51 @@ public static class Telemetry
     public static void RemoveListener(Action<LlmCall> listener)
     {
         lock (Listeners) Listeners.Remove(listener);
+    }
+
+    /// <summary>ObserveAsync for a stream: the activity stays open until the last delta, an error or the consumer stops.</summary>
+    public static async IAsyncEnumerable<string> ObserveStreamAsync(
+        string provider, string model, Func<Usage, CancellationToken, IAsyncEnumerable<string>> source,
+        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+    {
+        using var activity = Source.StartActivity($"chat {model}", ActivityKind.Client);
+        activity?.SetTag("gen_ai.provider.name", provider);
+        activity?.SetTag("gen_ai.operation.name", "chat");
+        activity?.SetTag("gen_ai.request.model", model);
+        var usage = new Usage();
+        var watch = Stopwatch.StartNew();
+        string? error = null;
+        try
+        {
+            await using var deltas = source(usage, cancellationToken).GetAsyncEnumerator(cancellationToken);
+            while (true)
+            {
+                bool more;
+                try
+                {
+                    more = await deltas.MoveNextAsync();
+                }
+                catch (Exception e)
+                {
+                    error = e is LlmException llm ? llm.Code : e.GetType().Name;
+                    activity?.SetTag("error.type", error);
+                    activity?.SetStatus(ActivityStatusCode.Error);
+                    throw;
+                }
+                if (!more) break;
+                yield return deltas.Current;
+            }
+        }
+        finally
+        {
+            if (usage.InputTokens is { } input) activity?.SetTag("gen_ai.usage.input_tokens", input);
+            if (usage.OutputTokens is { } output) activity?.SetTag("gen_ai.usage.output_tokens", output);
+            var record = new LlmCall(provider, model, "chat", null, usage.InputTokens, usage.OutputTokens,
+                watch.Elapsed.TotalMilliseconds, error);
+            Action<LlmCall>[] snapshot;
+            lock (Listeners) snapshot = [.. Listeners];
+            foreach (var listener in snapshot) listener(record);
+        }
     }
 
     /// <summary>Times the call, records the usage the callback sets, emits a span and notifies listeners (also on errors).</summary>

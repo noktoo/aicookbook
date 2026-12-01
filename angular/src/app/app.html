@@ -1,7 +1,7 @@
 <main class="layout">
   <header>
     <h1>AI Cookbook</h1>
-    <p class="muted">Workflow recipes, run against the cookbook backend</p>
+    <p class="muted">Recipes, run against the cookbook backend</p>
   </header>
 
   <nav aria-label="Recipes">
@@ -19,9 +19,17 @@
       <label for="input">Input (JSON)</label>
       <textarea id="input" rows="8" spellcheck="false"
                 [value]="inputText()" (input)="inputText.set($any($event.target).value)"></textarea>
-      <button type="button" class="primary" [disabled]="running()" (click)="run()">
-        {{ running() ? 'Running…' : 'Run ' + recipe.id }}
-      </button>
+      <div class="actions">
+        <button type="button" class="primary" [disabled]="running()" (click)="run()">
+          {{ running() ? 'Running…' : 'Run ' + recipe.id }}
+        </button>
+        @if (running()) {
+          <button type="button" (click)="stop()">Stop</button>
+        }
+        @if (recipe.streams) {
+          <span class="muted">streams the answer</span>
+        }
+      </div>
     </section>
   }
 
@@ -29,10 +37,17 @@
     <p class="error" role="alert">{{ message }}</p>
   }
 
+  @if (streamed() !== null && result() === null) {
+    <section class="panel" aria-live="polite">
+      <h2>Answer</h2>
+      <p class="streamed">{{ streamed() }}@if (running()) {<span class="cursor">▍</span>}</p>
+    </section>
+  }
+
   @if (result(); as value) {
     <section class="panel">
       <h2>Result</h2>
-      <pre>{{ value | json }}</pre>
+      <app-result-view [result]="value" />
     </section>
   }
 </main>
