@@ -1,0 +1,30 @@
+[
+  {
+    "name": "check_payment_gateway",
+    "description": "Look up a customer's transactions on a date at the payment processor: status, duplicate flag and refund eligibility.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string", "description": "e.g. cust_12345" },
+        "transaction_date": { "type": "string", "description": "YYYY-MM-DD" }
+      },
+      "required": ["customer_id", "transaction_date"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "issue_refund",
+    "description": "Refund one transaction to the original payment method. Verify it with check_payment_gateway first.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "customer_id": { "type": "string" },
+        "transaction_id": { "type": "string", "description": "As returned by check_payment_gateway" },
+        "amount": { "type": "number", "description": "The full transaction amount" },
+        "reason": { "type": "string" }
+      },
+      "required": ["customer_id", "transaction_id", "amount", "reason"],
+      "additionalProperties": false
+    }
+  }
+]

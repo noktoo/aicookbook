@@ -1,0 +1,8 @@
+{
+  "transactions": [
+    { "transaction_id": "txn_7a1b9c3", "customer_id": "cust_12345", "date": "2025-01-01", "amount": 49.99, "status": "settled", "duplicate_of": null, "payment_method": "Visa ending in 4242" },
+    { "transaction_id": "txn_8f3k2j0", "customer_id": "cust_12345", "date": "2025-02-01", "amount": 49.99, "status": "settled", "duplicate_of": null, "payment_method": "Visa ending in 4242" },
+    { "transaction_id": "txn_8f3k2j1", "customer_id": "cust_12345", "date": "2025-02-01", "amount": 49.99, "status": "settled", "duplicate_of": "txn_8f3k2j0", "payment_method": "Visa ending in 4242" },
+    { "transaction_id": "txn_9q4w2e8", "customer_id": "cust_67890", "date": "2025-02-01", "amount": 249.0, "status": "settled", "duplicate_of": "txn_9q4w2e7", "payment_method": "Mastercard ending in 1881" }
+  ]
+}

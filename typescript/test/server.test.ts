@@ -17,7 +17,7 @@ afterAll(() => void app.close());
 describe("HTTP contract", () => {
   it("lists recipes with title and example input", async () => {
     const recipes = await (await fetch(`${base}/api/recipes`)).json();
-    expect(recipes).toHaveLength(17);
+    expect(recipes).toHaveLength(19);
     expect(recipes[5]).toMatchObject({ id: "eval-routing-accuracy", input_example: {} });
     expect(recipes[0]).toMatchObject({ id: "01-prompt-chaining", title: "01 · Prompt chaining" });
     expect(recipes[0].input_example).not.toHaveProperty("today");

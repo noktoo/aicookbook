@@ -7,7 +7,7 @@ import type { LlmClient, Message, ToolDefinition } from "../llm.js";
 
 const recipe = new Recipe("knowledge/agentic-rag");
 
-interface Config {
+export interface Config {
   notes_dir: string;
   max_steps: number;
   max_pattern_length: number;

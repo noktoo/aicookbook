@@ -30,12 +30,15 @@ public static class Registry
             ["kb-agentic-rag"] = Wrap<Knowledge.AgenticRagInput, Knowledge.AgenticRagResult>(Knowledge.AgenticRag.RunAsync),
             ["kb-hybrid-retrieval"] = Wrap<Knowledge.HybridInput, Knowledge.HybridResult>(Knowledge.HybridRetrieval.RunAsync),
             ["eval-retrieval-quality"] = Wrap<Evals.RetrievalQualityInput, Evals.RetrievalQualityResult>(Evals.RetrievalQuality.RunAsync),
+            ["agent-harness"] = Wrap<Agents.AgentTaskInput, Agents.HarnessResult>(Agents.Harness.RunAsync),
+            ["agent-multi-agent"] = Wrap<Agents.AgentTaskInput, Agents.MultiAgentResult>(Agents.MultiAgent.RunAsync),
         };
 
-    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*.</summary>
+    /// <summary>Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, else workflows/*.</summary>
     public static string RecipePath(string id) =>
         id.StartsWith("eval-", StringComparison.Ordinal) ? $"evals/{id["eval-".Length..]}"
         : id.StartsWith("bb-", StringComparison.Ordinal) ? $"building-blocks/{id["bb-".Length..]}"
+        : id.StartsWith("agent-", StringComparison.Ordinal) ? $"agents/{id["agent-".Length..]}"
         : id.StartsWith("kb-", StringComparison.Ordinal) ? $"knowledge/{id["kb-".Length..]}"
         : id.StartsWith("mcp-", StringComparison.Ordinal) ? $"mcp/{id["mcp-".Length..]}"
         : $"workflows/{id}";
