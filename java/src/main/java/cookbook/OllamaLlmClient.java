@@ -17,7 +17,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Local models via Ollama's native /api/chat: JSON schema in "format", function tools. Plain HTTP, no SDK. */
 public final class OllamaLlmClient implements LlmClient {
@@ -99,6 +102,39 @@ public final class OllamaLlmClient implements LlmClient {
         return new Chat.Turn(content.isEmpty() ? null : content, calls);
     }
 
+    @Override
+    public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
+        LOG.info(() -> "ollama " + model + " -> stream (" + messages.size() + " messages)");
+        ObjectNode body = Recipe.JSON.createObjectNode().put("model", model);
+        ArrayNode all = body.putArray("messages");
+        all.add(text("system", system));
+        toOllama(messages).forEach(all::add);
+        body.put("stream", true);
+        applyThink(body);
+        Telemetry.observe("ollama", model, "chat", null, usage -> {
+            // NDJSON: one JSON object per line, the last one has done: true and the token counts
+            HttpResponse<Stream<String>> response = send("/api/chat", body, "stream", model, HttpResponse.BodyHandlers.ofLines());
+            try (Stream<String> lines = response.body()) {
+                lines.filter(line -> !line.isBlank()).forEach(line -> {
+                    JsonNode chunk;
+                    try {
+                        chunk = Recipe.JSON.readTree(line);
+                    } catch (JsonProcessingException e) {
+                        throw new LlmException("stream: Ollama answered with invalid JSON");
+                    }
+                    if (chunk.hasNonNull("error")) throw new LlmException("Ollama: " + chunk.get("error").asText(), "stream_error", false);
+                    String content = chunk.path("message").path("content").asText("");
+                    if (!content.isEmpty()) onDelta.accept(content);
+                    if (chunk.path("done").asBoolean(false)) {
+                        usage.set(chunk.has("prompt_eval_count") ? chunk.get("prompt_eval_count").asLong() : null,
+                                chunk.has("eval_count") ? chunk.get("eval_count").asLong() : null);
+                    }
+                });
+            }
+            return null;
+        });
+    }
+
     private static ObjectNode text(String role, String content) {
         return Recipe.JSON.createObjectNode().put("role", role).put("content", content == null ? "" : content);
     }
@@ -147,7 +183,7 @@ public final class OllamaLlmClient implements LlmClient {
         return vectors;
     }
 
-    private JsonNode post(ObjectNode body, String what, Telemetry.Usage usage) {
+    private void applyThink(ObjectNode body) {
         if (think != null && !think.isEmpty()) {
             switch (think.toLowerCase()) {
                 case "true" -> body.put("think", true);
@@ -155,6 +191,10 @@ public final class OllamaLlmClient implements LlmClient {
                 default -> body.put("think", think);
             }
         }
+    }
+
+    private JsonNode post(ObjectNode body, String what, Telemetry.Usage usage) {
+        applyThink(body);
         JsonNode payload = request("/api/chat", body, what, model);
         usage.set(payload.has("prompt_eval_count") ? payload.get("prompt_eval_count").asLong() : null,
                 payload.has("eval_count") ? payload.get("eval_count").asLong() : null);
@@ -165,14 +205,24 @@ public final class OllamaLlmClient implements LlmClient {
     }
 
     private JsonNode request(String path, ObjectNode body, String what, String modelName) {
+        HttpResponse<String> response = send(path, body, what, modelName, HttpResponse.BodyHandlers.ofString());
+        try {
+            return Recipe.JSON.readTree(response.body());
+        } catch (JsonProcessingException e) {
+            throw new LlmException(what + ": Ollama answered with invalid JSON");
+        }
+    }
+
+    /** POST with the given body handler; HTTP and connection errors become LlmException. */
+    private <T> HttpResponse<T> send(String path, ObjectNode body, String what, String modelName, HttpResponse.BodyHandler<T> handler) {
         HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(host + path))
                 .timeout(TIMEOUT)
                 .header("content-type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString()));
         if (apiKey != null && !apiKey.isEmpty()) request.header("authorization", "Bearer " + apiKey);
-        HttpResponse<String> response;
+        HttpResponse<T> response;
         try {
-            response = http.send(request.build(), HttpResponse.BodyHandlers.ofString());
+            response = http.send(request.build(), handler);
         } catch (HttpTimeoutException e) {
             throw new LlmException(what + ": Ollama timed out", "timeout", true);
         } catch (ConnectException e) {
@@ -183,12 +233,12 @@ public final class OllamaLlmClient implements LlmClient {
             Thread.currentThread().interrupt();
             throw new LlmException(what + ": interrupted");
         }
-        if (response.statusCode() >= 300) throw httpError(response.statusCode(), response.body(), modelName);
-        try {
-            return Recipe.JSON.readTree(response.body());
-        } catch (JsonProcessingException e) {
-            throw new LlmException(what + ": Ollama answered with invalid JSON");
+        if (response.statusCode() >= 300) {
+            String text = response.body() instanceof Stream<?> lines
+                    ? lines.map(String::valueOf).collect(Collectors.joining("\n")) : String.valueOf(response.body());
+            throw httpError(response.statusCode(), text, modelName);
         }
+        return response;
     }
 
     private static LlmException httpError(int status, String text, String model) {

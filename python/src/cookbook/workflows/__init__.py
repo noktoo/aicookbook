@@ -2,7 +2,7 @@
 
 from cookbook.agents import harness, multi_agent
 from cookbook.context import web_research
-from cookbook.blocks import control, feedback, intelligence, memory, recovery, tools, validation
+from cookbook.blocks import control, feedback, intelligence, memory, recovery, streaming, tools, validation
 from cookbook.evals import retrieval_quality, routing_accuracy
 from cookbook.knowledge import agentic_rag, hybrid_retrieval
 from cookbook.mcp import agent as mcp_agent
@@ -22,6 +22,7 @@ WORKFLOWS = {
     "bb-05-control": control.run,
     "bb-06-recovery": recovery.run,
     "bb-07-feedback": feedback.run,
+    "bb-08-streaming": streaming.run,
     "mcp-agent": mcp_agent.run,
     "kb-agentic-rag": agentic_rag.run,
     "kb-hybrid-retrieval": hybrid_retrieval.run,

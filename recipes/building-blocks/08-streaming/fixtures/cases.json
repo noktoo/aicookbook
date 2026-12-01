@@ -1,0 +1,36 @@
+[
+  {
+    "id": "joins-the-deltas",
+    "input": {
+      "prompt": "What is streaming?"
+    },
+    "mock": {
+      "stream": [
+        [
+          "Streaming sends ",
+          "the answer ",
+          "in small pieces."
+        ]
+      ]
+    },
+    "expect": {
+      "answer": "Streaming sends the answer in small pieces.",
+      "chunks": 3
+    }
+  },
+  {
+    "id": "empty-stream",
+    "input": {
+      "prompt": "Say nothing."
+    },
+    "mock": {
+      "stream": [
+        []
+      ]
+    },
+    "expect": {
+      "answer": "",
+      "chunks": 0
+    }
+  }
+]

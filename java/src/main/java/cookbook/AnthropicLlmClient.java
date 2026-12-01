@@ -3,6 +3,7 @@ package cookbook;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.core.JsonValue;
+import com.anthropic.core.http.StreamResponse;
 import com.anthropic.models.messages.ContentBlock;
 import com.anthropic.models.messages.ContentBlockParam;
 import com.anthropic.models.messages.JsonOutputFormat;
@@ -10,6 +11,7 @@ import com.anthropic.models.messages.Message;
 import com.anthropic.models.messages.MessageCreateParams;
 import com.anthropic.models.messages.MessageParam;
 import com.anthropic.models.messages.OutputConfig;
+import com.anthropic.models.messages.RawMessageStreamEvent;
 import com.anthropic.models.messages.StopReason;
 import com.anthropic.models.messages.Tool;
 import com.anthropic.models.messages.ToolResultBlockParam;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /** Claude via the Messages API with native structured outputs (outputConfig.format). */
@@ -113,6 +116,24 @@ public final class AnthropicLlmClient implements LlmClient {
                     calls.add(new Chat.ToolCall(use.id(), use.name(), Recipe.JSON.valueToTree(use._input()))));
         }
         return new Chat.Turn(text.isEmpty() ? null : text.toString(), calls);
+    }
+
+    @Override
+    public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
+        LOG.info(() -> "anthropic " + model + " -> stream (" + messages.size() + " messages)");
+        MessageCreateParams.Builder params = MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+        toAnthropic(messages).forEach(params::addMessage);
+        Telemetry.observe("anthropic", model, "chat", null, usage -> {
+            Long[] input = {null};
+            try (StreamResponse<RawMessageStreamEvent> stream = client.messages().createStreaming(params.build())) {
+                stream.stream().forEach(event -> {
+                    event.messageStart().ifPresent(start -> input[0] = start.message().usage().inputTokens());
+                    event.contentBlockDelta().flatMap(block -> block.delta().text()).ifPresent(text -> onDelta.accept(text.text()));
+                    event.messageDelta().ifPresent(delta -> usage.set(input[0], delta.usage().outputTokens()));
+                });
+            }
+            return null;
+        });
     }
 
     /** Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn. */

@@ -4,7 +4,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import OpenAI from "openai";
 import type { Json } from "./assets.js";
-import { observe, type Usage } from "./telemetry.js";
+import { observe, observeStream, type Usage } from "./telemetry.js";
 import { fnv1a32, tokenize } from "./text.js";
 
 export interface ToolCall { id: string; name: string; arguments: Json }
@@ -19,6 +19,8 @@ export interface LlmClient {
   completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json>;
   chat(system: string, messages: Message[], tools?: ToolDefinition[]): Promise<Turn>;
   embed(texts: string[]): Promise<number[][]>;
+  /** The answer as text deltas, without tools. */
+  streamText(system: string, messages: Message[]): AsyncIterable<string>;
 }
 
 export interface Embedder {
@@ -101,6 +103,20 @@ export class AnthropicClient implements LlmClient {
       if (block.type === "tool_use") toolCalls.push({ id: block.id, name: block.name, arguments: block.input as Json });
     }
     return { text: texts.length ? texts.join("") : null, tool_calls: toolCalls };
+  }
+
+  streamText(system: string, messages: Message[]): AsyncIterable<string> {
+    console.info(`anthropic ${this.model} -> stream (${messages.length} messages)`);
+    const { client, model, maxTokens } = this;
+    return observeStream("anthropic", model, async function* (usage) {
+      const stream = client.messages.stream({ model, max_tokens: maxTokens, system, messages: toAnthropic(messages) });
+      let input: number | undefined;
+      for await (const event of stream) {
+        if (event.type === "message_start") input = event.message.usage.input_tokens;
+        else if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield event.delta.text;
+        else if (event.type === "message_delta") usage.set(input, event.usage.output_tokens);
+      }
+    });
   }
 }
 
@@ -188,6 +204,18 @@ export class OpenAIClient implements LlmClient {
     }
     return { text: response.output_text || null, tool_calls: toolCalls };
   }
+
+  streamText(system: string, messages: Message[]): AsyncIterable<string> {
+    console.info(`openai ${this.model} -> stream (${messages.length} messages)`);
+    const { client, model } = this;
+    return observeStream("openai", model, async function* (usage) {
+      const stream = await client.responses.create({ model, instructions: system, input: toOpenAI(messages), stream: true });
+      for await (const event of stream) {
+        if (event.type === "response.output_text.delta") yield event.delta;
+        else if (event.type === "response.completed") usage.set(event.response.usage?.input_tokens, event.response.usage?.output_tokens);
+      }
+    });
+  }
 }
 
 /** Neutral messages -> Responses API input items (function_call / function_call_output). */
@@ -274,6 +302,36 @@ export class OllamaClient implements LlmClient {
     return { text: message.content || null, tool_calls: toolCalls };
   }
 
+  streamText(system: string, messages: Message[]): AsyncIterable<string> {
+    console.info(`ollama ${this.model} -> stream (${messages.length} messages)`);
+    const body: Json = { model: this.model, messages: [{ role: "system", content: system }, ...toOllama(messages)], stream: true };
+    if (this.think !== undefined) body.think = this.think;
+    const open = () => this.open("/api/chat", body, "stream");
+    return observeStream("ollama", this.model, async function* (usage) {
+      const response = await open();
+      // NDJSON: one JSON object per line, the last one has done: true and the token counts
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const handle = function* (line: string): Generator<string> {
+        if (!line.trim()) return;
+        const chunk = JSON.parse(line) as { error?: string; done?: boolean; message?: { content?: string };
+          prompt_eval_count?: number; eval_count?: number };
+        if (chunk.error) throw new LlmError(`Ollama: ${chunk.error}`, "stream_error");
+        if (chunk.message?.content) yield chunk.message.content;
+        if (chunk.done) usage.set(chunk.prompt_eval_count, chunk.eval_count);
+      };
+      for await (const bytes of response.body as unknown as AsyncIterable<Uint8Array>) {
+        buffer += decoder.decode(bytes, { stream: true });
+        let newline: number;
+        while ((newline = buffer.indexOf("\n")) >= 0) {
+          yield* handle(buffer.slice(0, newline));
+          buffer = buffer.slice(newline + 1);
+        }
+      }
+      yield* handle(buffer + decoder.decode());
+    });
+  }
+
   async embed(texts: string[]): Promise<number[][]> {
     console.info(`ollama ${this.embeddingModel} -> embed (${texts.length} texts)`);
     const payload = await observe("ollama", this.embeddingModel, "embeddings", null, async (usage) => {
@@ -301,6 +359,11 @@ export class OllamaClient implements LlmClient {
   }
 
   private async request(path: string, body: Json, what: string): Promise<unknown> {
+    return JSON.parse(await (await this.open(path, body, what)).text()) as unknown;
+  }
+
+  /** POST and return the response once the status is OK; HTTP and connection errors become LlmError. */
+  private async open(path: string, body: Json, what: string): Promise<Response> {
     const headers: Record<string, string> = { "content-type": "application/json" };
     if (this.apiKey) headers.authorization = `Bearer ${this.apiKey}`;
     let response: Response;
@@ -318,9 +381,10 @@ export class OllamaClient implements LlmClient {
       }
       throw new LlmError(`Ollama not reachable at ${this.host} (is \`ollama serve\` running?)`, "unreachable");
     }
-    const text = await response.text();
-    if (!response.ok) throw ollamaHttpError(response.status, text, path === "/api/embed" ? this.embeddingModel : this.model);
-    return JSON.parse(text) as unknown;
+    if (!response.ok) {
+      throw ollamaHttpError(response.status, await response.text(), path === "/api/embed" ? this.embeddingModel : this.model);
+    }
+    return response;
   }
 }
 
@@ -403,6 +467,10 @@ export class WithEmbeddings implements LlmClient {
     return this.llm.chat(system, messages, tools);
   }
 
+  streamText(system: string, messages: Message[]): AsyncIterable<string> {
+    return this.llm.streamText(system, messages);
+  }
+
   embed(texts: string[]): Promise<number[][]> {
     this.embedder ??= this.makeEmbedder();
     return this.embedder.embed(texts);
@@ -443,6 +511,12 @@ export class MockClient implements LlmClient {
   async chat(system: string, messages: Message[]): Promise<Turn> {
     this.calls.push({ schemaName: "chat", system, user: JSON.stringify(messages), messages: structuredClone(messages) });
     return this.next<Turn>("chat");
+  }
+
+  /** Replays mock.stream: one array of text chunks per call. */
+  async *streamText(system: string, messages: Message[]): AsyncIterable<string> {
+    this.calls.push({ schemaName: "stream", system, user: JSON.stringify(messages), messages: structuredClone(messages) });
+    yield* this.next<string[]>("stream");
   }
 
   /** Always the hash embedder: fixtures stay small and deterministic. */

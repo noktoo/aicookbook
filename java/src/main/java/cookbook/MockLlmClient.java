@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
 
 /**
  * Replays canned responses: by schema name for completeJson, under "chat" for chat. An array is replayed
@@ -61,6 +62,14 @@ public final class MockLlmClient implements LlmClient {
         calls.add(new Call("chat", system, messages.toString()));
         chatCalls.add(List.copyOf(messages));
         return Recipe.JSON.convertValue(next("chat"), Chat.Turn.class);
+    }
+
+    /** Replays mock.stream: one array of text chunks per call. */
+    @Override
+    public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
+        calls.add(new Call("stream", system, messages.toString()));
+        chatCalls.add(List.copyOf(messages));
+        next("stream").forEach(chunk -> onDelta.accept(chunk.asText()));
     }
 
     /** Always the hash embedder: fixtures stay small and deterministic. */

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using OpenAI.Embeddings;
 using OpenAI.Responses;
@@ -74,6 +75,25 @@ public sealed class OpenAILlmClient(string model, ResponsesClient? client = null
             .ToList();
         var text = response.GetOutputText();
         return new Turn(string.IsNullOrEmpty(text) ? null : text, calls);
+    }
+
+    public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"openai {model} -> stream ({messages.Count} messages)");
+        var options = new CreateResponseOptions(model, ToOpenAI(messages)) { Instructions = system, StreamingEnabled = true };
+        return Telemetry.ObserveStreamAsync("openai", model, (usage, ct) => Deltas(options, usage, ct), cancellationToken);
+    }
+
+    private async IAsyncEnumerable<string> Deltas(CreateResponseOptions options, Usage usage,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        await foreach (var update in await _client.CreateResponseStreamingAsync(options, cancellationToken))
+        {
+            if (update is StreamingResponseOutputTextDeltaUpdate delta) yield return delta.Delta;
+            else if (update is StreamingResponseCompletedUpdate completed)
+                usage.Set(completed.Response.Usage?.InputTokenCount, completed.Response.Usage?.OutputTokenCount);
+        }
     }
 
     /// <summary>Neutral messages -> Responses API items (function_call / function_call_output).</summary>

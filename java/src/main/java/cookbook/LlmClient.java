@@ -2,6 +2,7 @@ package cookbook;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Minimal provider abstraction (see docs/porting-guide.md):
@@ -15,6 +16,9 @@ public interface LlmClient {
 
     /** Embeddings for retrieval: OpenAI, Ollama, or the deterministic hash embedder. Anthropic has none. */
     List<double[]> embed(List<String> texts);
+
+    /** The answer as text deltas, without tools: {@code onDelta} is called for each delta as it arrives. */
+    void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta);
 
     default Chat.Turn chat(String system, List<Chat.Message> messages) {
         return chat(system, messages, List.of());

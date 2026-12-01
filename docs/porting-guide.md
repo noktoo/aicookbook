@@ -25,8 +25,11 @@ interface LlmClient {
   completeJson(system, user, schemaName, schema) -> JsonObject          // one call, native structured output
   chat(system, messages, tools?)                -> Turn                // multi-turn, optional tool use
   embed(texts)                                  -> number[][]          // embeddings, one vector per text, in input order
+  streamText(system, messages)                  -> text deltas         // the answer as it arrives, no tools
 }
 ```
+
+`streamText` returns the idiomatic stream type per language: Python `Iterator[str]`, TypeScript `AsyncIterable<string>`, C# `IAsyncEnumerable<string>`, Java `void streamText(system, messages, Consumer<String> onDelta)`. Wiring: `anthropic` Messages API streaming (`content_block_delta` with `text_delta`; input tokens from `message_start`, output tokens from `message_delta`), `openai` Responses API with `stream: true` (`response.output_text.delta`; usage from `response.completed`), `ollama` `POST /api/chat` with `stream: true`, read as NDJSON (one object per line, `message.content` per line, token counts on the line with `done: true`, a line with `error` → `LlmError("stream_error")`), `mock` replays `mock["stream"]` (one array of chunks per call). Telemetry records the call when the stream ends ([ADR 0015](adr/0015-streaming-as-a-client-method-and-sse.md)).
 
 `embed`: `openai` uses the Embeddings API (`text-embedding-3-small`), `ollama` uses `POST /api/embed` `{ model, input }` → `embeddings` (`embeddinggemma`), `anthropic` throws `LlmError("embeddings_unsupported")` (no embeddings API), `mock` always uses the **hash embedder** (spec in [hybrid-retrieval](../recipes/knowledge/hybrid-retrieval/README.md#embeddings)). The factory reads `EMBEDDING_PROVIDER` (`openai` \| `ollama` \| `hash`; default: the chat provider, `openai` for `anthropic`) and `EMBEDDING_MODEL`; when the embedding provider differs from the chat provider it wraps the client (`WithEmbeddings`): chat and structured output from one, embeddings from the other, created on first use.
 
@@ -84,7 +87,10 @@ Any backend can serve the UI if it implements:
 ```text
 GET  /api/recipes                         -> [{ "id": "01-prompt-chaining", "title": "...", "input_example": {...} }]
 POST /api/recipes/{id}/run   body: input  -> 200 result | 400 { "error": "..." } | 502 { "error": "..." }
+POST /api/recipes/{id}/stream body: input -> 200 text/event-stream | 404 (recipe does not stream) | 400 | 502
 ```
+
+`GET /api/recipes` marks streaming recipes with `"streams": true`. The stream sends `event: delta` with `{ "text": "..." }` per chunk, then `event: done` with `{ "result": {...} }`. An error before the first delta gets a normal status (502); an error after it is sent as `event: error` with `{ "error": "..." }`. The server stops the upstream call when the client disconnects.
 
 Today the TypeScript server implements it (`typescript/src/server.ts`).
 

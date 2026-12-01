@@ -26,6 +26,7 @@ public static class Registry
             ["bb-05-control"] = Wrap<Blocks.ControlInput, Blocks.ControlResult>(Blocks.Control.RunAsync),
             ["bb-06-recovery"] = Wrap<Blocks.RecoveryInput, Blocks.RecoveryResult>(Blocks.Recovery.RunAsync),
             ["bb-07-feedback"] = Wrap<Blocks.FeedbackInput, Blocks.FeedbackResult>(Blocks.Feedback.RunAsync),
+            ["bb-08-streaming"] = Wrap<Blocks.StreamingInput, Blocks.StreamingResult>((llm, input, ct) => Blocks.Streaming.RunAsync(llm, input, ct)),
             ["mcp-agent"] = Wrap<Mcp.McpAgentInput, Mcp.McpAgentResult>(Mcp.Agent.RunAsync),
             ["kb-agentic-rag"] = Wrap<Knowledge.AgenticRagInput, Knowledge.AgenticRagResult>(Knowledge.AgenticRag.RunAsync),
             ["kb-hybrid-retrieval"] = Wrap<Knowledge.HybridInput, Knowledge.HybridResult>(Knowledge.HybridRetrieval.RunAsync),

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Models.Messages;
@@ -76,6 +77,26 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
                 calls.Add(new ToolCall(toolUse.ID, toolUse.Name, JsonSerializer.SerializeToElement(toolUse.Input)));
         }
         return new Turn(texts.Count > 0 ? string.Concat(texts) : null, calls);
+    }
+
+    public IAsyncEnumerable<string> StreamTextAsync(string system, IReadOnlyList<ChatMessage> messages,
+        CancellationToken cancellationToken = default)
+    {
+        Console.Error.WriteLine($"anthropic {model} -> stream ({messages.Count} messages)");
+        var parameters = new MessageCreateParams { Model = model, MaxTokens = maxTokens, System = system, Messages = ToAnthropic(messages) };
+        return Telemetry.ObserveStreamAsync("anthropic", model, (usage, ct) => Deltas(parameters, usage, ct), cancellationToken);
+    }
+
+    private async IAsyncEnumerable<string> Deltas(MessageCreateParams parameters, Usage usage,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        long? input = null;
+        await foreach (var e in _client.Messages.CreateStreaming(parameters, cancellationToken))
+        {
+            if (e.TryPickStart(out var start)) input = start.Message.Usage.InputTokens;
+            else if (e.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text)) yield return text.Text;
+            else if (e.TryPickDelta(out var delta)) usage.Set(input, delta.Usage.OutputTokens);
+        }
     }
 
     /// <summary>Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn.</summary>

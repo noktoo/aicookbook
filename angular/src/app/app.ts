@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { JsonPipe } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { CookbookApi, RecipeInfo } from './cookbook-api';
+import { ResultView } from './result-view';
 
 @Component({
   selector: 'app-root',
-  imports: [JsonPipe],
+  imports: [ResultView],
   templateUrl: './app.html',
   styleUrl: './app.css',
 })
@@ -18,6 +19,9 @@ export class App {
   protected readonly running = signal(false);
   protected readonly result = signal<unknown>(null);
   protected readonly error = signal<string | null>(null);
+  /** Text received so far while a streaming recipe runs. */
+  protected readonly streamed = signal<string | null>(null);
+  private subscription?: Subscription;
 
   protected readonly selected = computed(() => this.recipes().find((r) => r.id === this.selectedId()) ?? null);
 
@@ -32,10 +36,12 @@ export class App {
   }
 
   protected select(recipe: RecipeInfo): void {
+    this.stop();
     this.selectedId.set(recipe.id);
     this.inputText.set(JSON.stringify(recipe.input_example, null, 2));
     this.result.set(null);
     this.error.set(null);
+    this.streamed.set(null);
   }
 
   protected run(): void {
@@ -53,7 +59,24 @@ export class App {
     this.running.set(true);
     this.error.set(null);
     this.result.set(null);
-    this.api.run(recipe.id, input).subscribe({
+    this.streamed.set(null);
+    if (recipe.streams) {
+      this.streamed.set('');
+      this.subscription = this.api.stream(recipe.id, input).subscribe({
+        next: (event) => {
+          if (event.type === 'delta') this.streamed.update((text) => (text ?? '') + event.text);
+          else if (event.type === 'done') this.result.set(event.result);
+          else this.error.set(event.error);
+        },
+        error: (err: Error) => {
+          this.error.set(err.message);
+          this.running.set(false);
+        },
+        complete: () => this.running.set(false),
+      });
+      return;
+    }
+    this.subscription = this.api.run(recipe.id, input).subscribe({
       next: (result) => {
         this.result.set(result);
         this.running.set(false);
@@ -63,5 +86,12 @@ export class App {
         this.running.set(false);
       },
     });
+  }
+
+  /** Cancels a running request; for streams this aborts the fetch and the server stops the LLM call. */
+  protected stop(): void {
+    this.subscription?.unsubscribe();
+    this.subscription = undefined;
+    this.running.set(false);
   }
 }

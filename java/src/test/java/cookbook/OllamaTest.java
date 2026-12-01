@@ -106,4 +106,18 @@ class OllamaTest {
             assertEquals(json("{\"model\":\"embeddinggemma\",\"input\":[\"a\",\"b\"]}"), api.bodies().get(0));
         }
     }
+
+    @Test
+    void streamTextReadsNdjson() throws Exception {
+        String ndjson = "{\"message\":{\"role\":\"assistant\",\"content\":\"Hel\"},\"done\":false}\n"
+                + "{\"message\":{\"role\":\"assistant\",\"content\":\"lo\"},\"done\":false}\n"
+                + "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,\"prompt_eval_count\":4,\"eval_count\":2}\n";
+        try (Fake api = fake(ndjson)) {
+            List<String> deltas = new ArrayList<>();
+            new OllamaLlmClient("qwen3:8b", api.url()).streamText("sys", List.of(Chat.Message.user("hi")), deltas::add);
+            assertEquals(List.of("Hel", "lo"), deltas);
+            assertEquals(json("{\"model\":\"qwen3:8b\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"sys\"},{\"role\":\"user\",\"content\":\"hi\"}]}"),
+                    api.bodies().get(0));
+        }
+    }
 }

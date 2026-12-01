@@ -9,6 +9,7 @@ import * as routingAccuracy from "../evals/routingAccuracy.js";
 import * as bbControl from "../blocks/control.js";
 import * as bbFeedback from "../blocks/feedback.js";
 import * as bbIntelligence from "../blocks/intelligence.js";
+import * as bbStreaming from "../blocks/streaming.js";
 import * as bbMemory from "../blocks/memory.js";
 import * as bbRecovery from "../blocks/recovery.js";
 import * as bbTools from "../blocks/tools.js";
@@ -38,6 +39,7 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "bb-05-control": bbControl.run,
   "bb-06-recovery": bbRecovery.run,
   "bb-07-feedback": bbFeedback.run,
+  "bb-08-streaming": (llm, input: { prompt: string }) => bbStreaming.run(llm, input),
   "mcp-agent": mcpAgent.run,
   "kb-agentic-rag": agenticRag.run,
   "kb-hybrid-retrieval": hybridRetrieval.run,
@@ -45,6 +47,11 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "agent-harness": agentHarness.run,
   "agent-multi-agent": multiAgent.run,
   "ctx-web-research": webResearch.run,
+};
+
+/** Recipes that can also stream their answer as text deltas (server: POST /api/recipes/{id}/stream). */
+export const STREAMS: Record<string, (llm: LlmClient, input: never) => AsyncIterable<string>> = {
+  "bb-08-streaming": bbStreaming.stream,
 };
 
 /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, ctx-* -> context/*, else workflows/*. */
