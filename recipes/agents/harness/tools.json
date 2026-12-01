@@ -1,0 +1,23 @@
+[
+  {
+    "name": "submit_report",
+    "description": "Finish the case with a structured report. A refund_id must be one that issue_refund actually returned.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "action_taken": { "type": "string", "description": "refund_issued | refund_pending_approval | no_action | escalated" },
+        "refund_amount": { "type": "number" },
+        "refund_id": { "type": ["string", "null"] },
+        "policy_compliant": { "type": "boolean" },
+        "customer_email": {
+          "type": "object",
+          "properties": { "subject": { "type": "string" }, "body": { "type": "string" } },
+          "required": ["subject", "body"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["action_taken", "refund_amount", "refund_id", "policy_compliant", "customer_email"],
+      "additionalProperties": false
+    }
+  }
+]

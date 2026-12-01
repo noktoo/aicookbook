@@ -31,10 +31,11 @@ public final class Registry {
 
     public static final Map<String, Workflow> WORKFLOWS;
 
-    /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, else workflows/*. */
+    /** Maps a registry id to its asset folder: eval-* -> evals/*, bb-* -> building-blocks/*, mcp-* -> mcp/*, kb-* -> knowledge/*, agent-* -> agents/*, else workflows/*. */
     public static String recipePath(String id) {
         if (id.startsWith("eval-")) return "evals/" + id.substring("eval-".length());
         if (id.startsWith("bb-")) return "building-blocks/" + id.substring("bb-".length());
+        if (id.startsWith("agent-")) return "agents/" + id.substring("agent-".length());
         if (id.startsWith("kb-")) return "knowledge/" + id.substring("kb-".length());
         if (id.startsWith("mcp-")) return "mcp/" + id.substring("mcp-".length());
         return "workflows/" + id;
@@ -59,6 +60,8 @@ public final class Registry {
         workflows.put("kb-agentic-rag", wrap(cookbook.knowledge.AgenticRag.Input.class, cookbook.knowledge.AgenticRag::run));
         workflows.put("kb-hybrid-retrieval", wrap(cookbook.knowledge.HybridRetrieval.Input.class, cookbook.knowledge.HybridRetrieval::run));
         workflows.put("eval-retrieval-quality", wrap(cookbook.evals.RetrievalQuality.Input.class, cookbook.evals.RetrievalQuality::run));
+        workflows.put("agent-harness", wrap(cookbook.agents.Harness.Input.class, cookbook.agents.Harness::run));
+        workflows.put("agent-multi-agent", wrap(cookbook.agents.Harness.Input.class, cookbook.agents.MultiAgent::run));
         WORKFLOWS = Map.copyOf(workflows);
     }
 }

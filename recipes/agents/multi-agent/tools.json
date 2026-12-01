@@ -1,0 +1,38 @@
+[
+  {
+    "name": "delegate",
+    "description": "Give a self-contained task to a specialist agent. It works in its own context and returns only its final answer. Agents: researcher, drafter, compliance_reviewer.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "agent": { "type": "string", "enum": ["researcher", "drafter", "compliance_reviewer"] },
+        "task": { "type": "string", "description": "Everything the agent needs to know; it does not see this conversation" }
+      },
+      "required": ["agent", "task"],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "submit_report",
+    "description": "Finish the case. A refund_id must be one that issue_refund actually returned.",
+    "input_schema": {
+      "type": "object",
+      "properties": {
+        "research_summary": { "type": "string" },
+        "duplicate_confirmed": { "type": "boolean" },
+        "refund_amount": { "type": "number" },
+        "refund_id": { "type": ["string", "null"] },
+        "compliance_approved": { "type": "boolean" },
+        "final_action": { "type": "string" },
+        "customer_email": {
+          "type": "object",
+          "properties": { "subject": { "type": "string" }, "body": { "type": "string" } },
+          "required": ["subject", "body"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["research_summary", "duplicate_confirmed", "refund_amount", "refund_id", "compliance_approved", "final_action", "customer_email"],
+      "additionalProperties": false
+    }
+  }
+]

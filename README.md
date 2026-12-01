@@ -10,7 +10,8 @@ The idea: prompts, JSON schemas, thresholds and test cases live **once** in `rec
 recipes/workflows/<recipe>/   spec (README), prompts/, schemas/, config.json, fixtures/cases.json
 recipes/building-blocks/<b>/  the seven building blocks (same asset layout, plus tools.json / data/ where needed)
 recipes/mcp/                  MCP concepts, support-server spec and data, MCP agent
-recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG over a notes folder)
+recipes/knowledge/<recipe>/   knowledge retrieval (agentic RAG, hybrid retrieval)
+recipes/agents/               agent levels 4-5: harness and multi-agent, shared knowledge base and billing API
 recipes/evals/<eval>/         eval spec, golden-set.json, config.json, fixtures/cases.json
 docs/porting-guide.md         rules every implementation follows (+ HTTP contract)
 docs/adr/                     architecture decision records
@@ -46,6 +47,12 @@ angular/                      UI client for the HTTP contract (no API keys in th
 |-----|-------|:------:|:--:|:--:|:----:|
 | [Support server](recipes/mcp/support-server) | MCP server with two tools, idiomatic per SDK | ✅ | ✅ | ✅ | ✅ |
 | [Agent](recipes/mcp/agent) | discovers MCP tools and bridges them into the tool loop; works with any language's server | ✅ | ✅ | ✅ | ✅ |
+
+| Agents | Shows | Python | TS | C# | Java |
+|--------|-------|:------:|:--:|:--:|:----:|
+| [Overview](recipes/agents) | the five levels of agent complexity, mapped to the recipes | | | | |
+| [Agent harness](recipes/agents/harness) | runtime with files and APIs, policy hooks in code, budgets, validated report | ✅ | ✅ | ✅ | ✅ |
+| [Multi-agent](recipes/agents/multi-agent) | orchestrator delegates to specialists with isolated contexts and least-privilege tools | ✅ | ✅ | ✅ | ✅ |
 
 | Eval | Measures | Python | TS | C# | Java |
 |------|----------|:------:|:--:|:--:|:----:|
@@ -114,7 +121,7 @@ See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema s
 
 ## Architecture and best practices
 
-- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama, embeddings)
+- [docs/adr/](docs/adr): the architecture decisions behind this repo (shared assets, SDKs over frameworks, structured outputs, mock-based tests, backend proxy, linking official cookbooks, evals, neutral chat and tool format, MCP, agentic RAG, Ollama, embeddings, agent runtime)
 - [docs/best-practices.md](docs/best-practices.md): a production checklist (resilience, cost, observability, evals, security, data residency) with sources
 - Every recipe has a **Production notes** section with pattern-specific advice
 

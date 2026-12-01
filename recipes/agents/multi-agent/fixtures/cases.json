@@ -1,0 +1,345 @@
+[
+  {
+    "id": "research-refund-draft-review",
+    "input": {
+      "task": "Customer cust_12345 reports a duplicate charge on their February bill. Have the researcher investigate, the drafter prepare a reply and compliance review it."
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "delegate",
+              "arguments": {
+                "agent": "researcher",
+                "task": "Investigate the duplicate February charge of cust_12345."
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_11",
+              "name": "read_file",
+              "arguments": {
+                "path": "customer-cust_12345.md",
+                "offset": null,
+                "limit": null
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_12",
+              "name": "check_payment_gateway",
+              "arguments": {
+                "customer_id": "cust_12345",
+                "transaction_date": "2025-02-01"
+              }
+            },
+            {
+              "id": "call_13",
+              "name": "read_file",
+              "arguments": {
+                "path": "policy-refund.md",
+                "offset": null,
+                "limit": null
+              }
+            }
+          ]
+        },
+        {
+          "text": "cust_12345 was charged $49.99 twice on 2025-02-01: txn_8f3k2j0 and the duplicate txn_8f3k2j1 (refund-eligible). Policy: duplicates under $100 are refunded automatically (Level 1).",
+          "tool_calls": []
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "issue_refund",
+              "arguments": {
+                "customer_id": "cust_12345",
+                "transaction_id": "txn_8f3k2j1",
+                "amount": 49.99,
+                "reason": "Duplicate charge"
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "delegate",
+              "arguments": {
+                "agent": "drafter",
+                "task": "Write the refund email for Sarah Johnson: duplicate $49.99 on 2025-02-01 refunded, refund ref_001."
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_21",
+              "name": "read_file",
+              "arguments": {
+                "path": "template-refund-confirmation.md",
+                "offset": null,
+                "limit": null
+              }
+            }
+          ]
+        },
+        {
+          "text": "Subject: Your refund has been processed\nHi Sarah, we confirmed the duplicate charge of $49.99 on 2025-02-01 and refunded it. It arrives in 3-5 business days.",
+          "tool_calls": []
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_4",
+              "name": "delegate",
+              "arguments": {
+                "agent": "compliance_reviewer",
+                "task": "Action: refunded duplicate $49.99 (ref_001). Email: Hi Sarah, we confirmed the duplicate charge of $49.99 on 2025-02-01 and refunded it. It arrives in 3-5 business days."
+              }
+            }
+          ]
+        },
+        {
+          "text": "APPROVED\nDuplicate under $100, Level 1, refunded within policy.",
+          "tool_calls": []
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_5",
+              "name": "submit_report",
+              "arguments": {
+                "research_summary": "cust_12345 was charged $49.99 twice on 2025-02-01: txn_8f3k2j0 and the duplicate txn_8f3k2j1 (refund-eligible). Policy: duplicates under $100 are refunded automatically (Level 1).",
+                "duplicate_confirmed": true,
+                "refund_amount": 49.99,
+                "refund_id": "ref_001",
+                "compliance_approved": true,
+                "final_action": "refund_issued",
+                "customer_email": {
+                  "subject": "Your refund has been processed",
+                  "body": "Hi Sarah, we confirmed the duplicate charge of $49.99 on 2025-02-01 and refunded it. It arrives in 3-5 business days."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "finished",
+      "steps": 5,
+      "refunds": [
+        {
+          "refund_id": "ref_001",
+          "transaction_id": "txn_8f3k2j1",
+          "amount": 49.99
+        }
+      ],
+      "pending_approvals": [],
+      "tool_calls": [
+        {
+          "name": "delegate",
+          "decision": "executed"
+        },
+        {
+          "name": "issue_refund",
+          "decision": "executed"
+        },
+        {
+          "name": "delegate",
+          "decision": "executed"
+        },
+        {
+          "name": "delegate",
+          "decision": "executed"
+        },
+        {
+          "name": "submit_report",
+          "decision": "executed"
+        }
+      ],
+      "report": {
+        "final_action": "refund_issued",
+        "refund_id": "ref_001"
+      },
+      "delegations": [
+        {
+          "agent": "researcher",
+          "status": "answered",
+          "steps": 3,
+          "tool_calls": [
+            {
+              "name": "read_file",
+              "decision": "executed"
+            },
+            {
+              "name": "check_payment_gateway",
+              "decision": "executed"
+            },
+            {
+              "name": "read_file",
+              "decision": "executed"
+            }
+          ]
+        },
+        {
+          "agent": "drafter",
+          "status": "answered",
+          "steps": 2,
+          "tool_calls": [
+            {
+              "name": "read_file",
+              "decision": "executed"
+            }
+          ]
+        },
+        {
+          "agent": "compliance_reviewer",
+          "status": "answered",
+          "steps": 1,
+          "tool_calls": []
+        }
+      ]
+    }
+  },
+  {
+    "id": "subagents-only-get-their-own-tools",
+    "input": {
+      "task": "Customer cust_12345 reports a duplicate charge on their February bill. Have the researcher investigate, the drafter prepare a reply and compliance review it."
+    },
+    "mock": {
+      "chat": [
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_1",
+              "name": "delegate",
+              "arguments": {
+                "agent": "drafter",
+                "task": "Refund txn_8f3k2j1 for cust_12345 and write the email."
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_11",
+              "name": "issue_refund",
+              "arguments": {
+                "customer_id": "cust_12345",
+                "transaction_id": "txn_8f3k2j1",
+                "amount": 49.99,
+                "reason": "Duplicate"
+              }
+            }
+          ]
+        },
+        {
+          "text": "I cannot issue refunds. Subject: Update\nWe are looking into it.",
+          "tool_calls": []
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_2",
+              "name": "read_file",
+              "arguments": {
+                "path": "policy-refund.md",
+                "offset": null,
+                "limit": null
+              }
+            }
+          ]
+        },
+        {
+          "text": null,
+          "tool_calls": [
+            {
+              "id": "call_3",
+              "name": "submit_report",
+              "arguments": {
+                "research_summary": "Not investigated.",
+                "duplicate_confirmed": false,
+                "refund_amount": 0,
+                "refund_id": null,
+                "compliance_approved": false,
+                "final_action": "no_action",
+                "customer_email": {
+                  "subject": "Update",
+                  "body": "We are looking into it."
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "expect": {
+      "status": "finished",
+      "steps": 3,
+      "refunds": [],
+      "pending_approvals": [],
+      "tool_calls": [
+        {
+          "name": "delegate",
+          "decision": "executed"
+        },
+        {
+          "name": "read_file",
+          "decision": "blocked",
+          "result": {
+            "error": "tool read_file is not available to this agent"
+          }
+        },
+        {
+          "name": "submit_report",
+          "decision": "executed"
+        }
+      ],
+      "report": {
+        "final_action": "no_action",
+        "refund_id": null
+      },
+      "delegations": [
+        {
+          "agent": "drafter",
+          "status": "answered",
+          "steps": 2,
+          "tool_calls": [
+            {
+              "name": "issue_refund",
+              "decision": "blocked",
+              "result": {
+                "error": "tool issue_refund is not available to this agent"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "knowledge_dir": "../knowledge",
+  "max_steps": 10,
+  "subagent_max_steps": 8,
+  "max_tool_calls": 40,
+  "max_tool_result_chars": 4000,
+  "auto_refund_limit": 100,
+  "orchestrator_tools": ["delegate", "issue_refund", "submit_report"],
+  "agents": {
+    "researcher": {
+      "description": "Investigates billing issues: reads customer files and policies, checks the payment gateway.",
+      "tools": ["list_files", "grep", "read_file", "check_payment_gateway"]
+    },
+    "drafter": {
+      "description": "Drafts the customer email from the templates and the findings it is given.",
+      "tools": ["list_files", "read_file"]
+    },
+    "compliance_reviewer": {
+      "description": "Checks a proposed action and email against the refund policy and escalation matrix.",
+      "tools": ["list_files", "grep", "read_file"]
+    }
+  }
+}

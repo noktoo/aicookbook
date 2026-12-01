@@ -1,0 +1,8 @@
+{
+  "knowledge_dir": "../knowledge",
+  "file_tools": ["list_files", "grep", "read_file"],
+  "max_steps": 12,
+  "max_tool_calls": 20,
+  "max_tool_result_chars": 4000,
+  "auto_refund_limit": 100
+}
