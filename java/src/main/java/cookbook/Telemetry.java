@@ -36,15 +36,52 @@ public final class Telemetry {
             Long inputTokens,
             Long outputTokens,
             double durationMs,
-            String error) {}
+            String error,
+            Long cacheReadTokens,
+            Long cacheWriteTokens) {
+        /**
+         * inputTokens is the total input; the cache counts are the parts read from / written to the
+         * prompt cache.
+         */
+        public LlmCall(
+                String provider,
+                String model,
+                String operation,
+                String schemaName,
+                Long inputTokens,
+                Long outputTokens,
+                double durationMs,
+                String error) {
+            this(
+                    provider,
+                    model,
+                    operation,
+                    schemaName,
+                    inputTokens,
+                    outputTokens,
+                    durationMs,
+                    error,
+                    null,
+                    null);
+        }
+    }
 
     public static final class Usage {
         private Long inputTokens;
         private Long outputTokens;
+        private Long cacheReadTokens;
+        private Long cacheWriteTokens;
 
         public void set(Long input, Long output) {
+            set(input, output, null, null);
+        }
+
+        /** input is the total input, including cache reads and writes. */
+        public void set(Long input, Long output, Long cacheRead, Long cacheWrite) {
             this.inputTokens = input;
             this.outputTokens = output;
+            this.cacheReadTokens = cacheRead;
+            this.cacheWriteTokens = cacheWrite;
         }
     }
 
@@ -92,6 +129,11 @@ public final class Telemetry {
                 span.setAttribute("gen_ai.usage.input_tokens", usage.inputTokens);
             if (usage.outputTokens != null)
                 span.setAttribute("gen_ai.usage.output_tokens", usage.outputTokens);
+            if (usage.cacheReadTokens != null)
+                span.setAttribute("gen_ai.usage.cache_read.input_tokens", usage.cacheReadTokens);
+            if (usage.cacheWriteTokens != null)
+                span.setAttribute(
+                        "gen_ai.usage.cache_creation.input_tokens", usage.cacheWriteTokens);
             span.end();
             LlmCall record =
                     new LlmCall(
@@ -102,17 +144,30 @@ public final class Telemetry {
                             usage.inputTokens,
                             usage.outputTokens,
                             (System.nanoTime() - start) / 1_000_000.0,
-                            error);
+                            error,
+                            usage.cacheReadTokens,
+                            usage.cacheWriteTokens);
             for (Consumer<LlmCall> listener : LISTENERS) listener.accept(record);
         }
     }
 
-    public record ModelPrice(double inputPerMtok, double outputPerMtok) {}
+    /** Cache prices are null when the table has none; then the input price applies. */
+    public record ModelPrice(
+            double inputPerMtok,
+            double outputPerMtok,
+            Double cacheReadPerMtok,
+            Double cacheWritePerMtok) {}
 
     public record Pricing(String asOf, Map<String, ModelPrice> models) {}
 
     public record UsageRow(
-            int calls, int errors, long inputTokens, long outputTokens, Double costUsd) {}
+            int calls,
+            int errors,
+            long inputTokens,
+            long outputTokens,
+            long cacheReadTokens,
+            long cacheWriteTokens,
+            Double costUsd) {}
 
     public record UsageSummary(
             Map<String, UsageRow> byModel, int calls, Double costUsd, String pricesAsOf) {}
@@ -128,8 +183,15 @@ public final class Telemetry {
                                         e.getKey(),
                                         new ModelPrice(
                                                 e.getValue().path("input_per_mtok").asDouble(),
-                                                e.getValue().path("output_per_mtok").asDouble())));
+                                                e.getValue().path("output_per_mtok").asDouble(),
+                                                optionalDouble(e.getValue(), "cache_read_per_mtok"),
+                                                optionalDouble(
+                                                        e.getValue(), "cache_write_per_mtok"))));
         return new Pricing(node.path("as_of").asText(), models);
+    }
+
+    private static Double optionalDouble(JsonNode node, String field) {
+        return node.has(field) ? node.get(field).asDouble() : null;
     }
 
     /**
@@ -141,8 +203,20 @@ public final class Telemetry {
         if (price == null) price = pricing.models().get(call.provider() + "/*");
         if (price == null || call.inputTokens() == null) return null;
         long output = call.outputTokens() == null ? 0 : call.outputTokens();
-        return (call.inputTokens() * price.inputPerMtok() + output * price.outputPerMtok())
-                / 1_000_000;
+        long read = call.cacheReadTokens() == null ? 0 : call.cacheReadTokens();
+        long write = call.cacheWriteTokens() == null ? 0 : call.cacheWriteTokens();
+        double readPrice =
+                price.cacheReadPerMtok() != null ? price.cacheReadPerMtok() : price.inputPerMtok();
+        double writePrice =
+                price.cacheWritePerMtok() != null
+                        ? price.cacheWritePerMtok()
+                        : price.inputPerMtok();
+        double usd =
+                (call.inputTokens() - read - write) * price.inputPerMtok()
+                        + read * readPrice
+                        + write * writePrice
+                        + output * price.outputPerMtok();
+        return usd / 1_000_000;
     }
 
     /**
@@ -169,7 +243,7 @@ public final class Telemetry {
             Map<String, UsageRow> rows = new LinkedHashMap<>();
             for (LlmCall call : calls) {
                 String key = call.provider() + "/" + call.model();
-                UsageRow row = rows.getOrDefault(key, new UsageRow(0, 0, 0, 0, 0.0));
+                UsageRow row = rows.getOrDefault(key, new UsageRow(0, 0, 0, 0, 0, 0, 0.0));
                 Double cost = costUsd(call, pricing);
                 rows.put(
                         key,
@@ -180,6 +254,14 @@ public final class Telemetry {
                                         + (call.inputTokens() == null ? 0 : call.inputTokens()),
                                 row.outputTokens()
                                         + (call.outputTokens() == null ? 0 : call.outputTokens()),
+                                row.cacheReadTokens()
+                                        + (call.cacheReadTokens() == null
+                                                ? 0
+                                                : call.cacheReadTokens()),
+                                row.cacheWriteTokens()
+                                        + (call.cacheWriteTokens() == null
+                                                ? 0
+                                                : call.cacheWriteTokens()),
                                 cost == null || row.costUsd() == null
                                         ? null
                                         : row.costUsd() + cost));

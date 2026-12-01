@@ -43,6 +43,12 @@ public interface LlmClient {
     String DEFAULT_OPENAI_EMBEDDING_MODEL = "text-embedding-3-small";
     String DEFAULT_OLLAMA_EMBEDDING_MODEL = "embeddinggemma";
 
+    /** PROMPT_CACHE=off disables explicit prompt caching (Anthropic); on by default. */
+    static boolean promptCacheEnabled() {
+        String value = System.getenv().getOrDefault("PROMPT_CACHE", "on").toLowerCase();
+        return !(value.equals("off") || value.equals("false") || value.equals("0"));
+    }
+
     /** EMBEDDING_PROVIDER: openai | ollama | hash. EMBEDDING_MODEL overrides the model. */
     static Embedder createEmbedder(String provider) {
         return switch (provider.toLowerCase()) {

@@ -61,6 +61,10 @@ public static class LlmClients
     public const string DefaultOpenAIEmbeddingModel = "text-embedding-3-small";
     public const string DefaultOllamaEmbeddingModel = "embeddinggemma";
 
+    /// <summary>PROMPT_CACHE=off disables explicit prompt caching (Anthropic); on by default.</summary>
+    public static bool PromptCacheEnabled =>
+        (Environment.GetEnvironmentVariable("PROMPT_CACHE") ?? "on").ToLowerInvariant() is not ("off" or "false" or "0");
+
     /// <summary>EMBEDDING_PROVIDER: openai | ollama | hash. EMBEDDING_MODEL overrides the model.</summary>
     public static IEmbedder CreateEmbedder(string provider) => provider.ToLowerInvariant() switch
     {

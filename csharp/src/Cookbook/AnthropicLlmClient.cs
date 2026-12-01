@@ -29,8 +29,9 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
                 System = system,
                 Messages = [new UserMessageParam { Content = user }],
                 OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = schemaProperties } },
+                CacheControl = Cache(),
             }, cancellationToken);
-            usage.Set(r.Usage.InputTokens, r.Usage.OutputTokens);
+            SetUsage(usage, r.Usage);
             return r;
         });
 
@@ -60,8 +61,9 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
                     ["description"] = JsonSerializer.SerializeToElement(t.Description),
                     ["input_schema"] = t.InputSchema,
                 })).ToList(),
+                CacheControl = Cache(),
             }, cancellationToken);
-            usage.Set(r.Usage.InputTokens, r.Usage.OutputTokens);
+            SetUsage(usage, r.Usage);
             return r;
         });
 
@@ -83,20 +85,44 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
         CancellationToken cancellationToken = default)
     {
         Console.Error.WriteLine($"anthropic {model} -> stream ({messages.Count} messages)");
-        var parameters = new MessageCreateParams { Model = model, MaxTokens = maxTokens, System = system, Messages = ToAnthropic(messages) };
+        var parameters = new MessageCreateParams
+        {
+            Model = model,
+            MaxTokens = maxTokens,
+            System = system,
+            Messages = ToAnthropic(messages),
+            CacheControl = Cache(),
+        };
         return Telemetry.ObserveStreamAsync("anthropic", model, (usage, ct) => Deltas(parameters, usage, ct), cancellationToken);
     }
 
     private async IAsyncEnumerable<string> Deltas(MessageCreateParams parameters, Usage usage,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        long? input = null;
+        Anthropic.Models.Messages.Usage? first = null;
         await foreach (var e in _client.Messages.CreateStreaming(parameters, cancellationToken))
         {
-            if (e.TryPickStart(out var start)) input = start.Message.Usage.InputTokens;
+            if (e.TryPickStart(out var start)) first = start.Message.Usage;
             else if (e.TryPickContentBlockDelta(out var block) && block.Delta.TryPickText(out var text)) yield return text.Text;
-            else if (e.TryPickDelta(out var delta)) usage.Set(input, delta.Usage.OutputTokens);
+            else if (e.TryPickDelta(out var delta) && first is not null)
+            {
+                long read = first.CacheReadInputTokens ?? 0, write = first.CacheCreationInputTokens ?? 0;
+                usage.Set(first.InputTokens + read + write, delta.Usage.OutputTokens, read, write);
+            }
         }
+    }
+
+    /// <summary>
+    /// Automatic caching: one top-level marker, the API caches up to the last cacheable block and moves it forward as
+    /// the conversation grows. Prompts below the model's minimum (e.g. 512 tokens) are simply not cached.
+    /// </summary>
+    private static CacheControlEphemeral? Cache() => LlmClients.PromptCacheEnabled ? new CacheControlEphemeral() : null;
+
+    /// <summary>Anthropic's input_tokens excludes cache reads and writes; the neutral total includes them.</summary>
+    private static void SetUsage(Usage usage, Anthropic.Models.Messages.Usage u)
+    {
+        long read = u.CacheReadInputTokens ?? 0, write = u.CacheCreationInputTokens ?? 0;
+        usage.Set(u.InputTokens + read + write, u.OutputTokens, read, write);
     }
 
     /// <summary>Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn.</summary>

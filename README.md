@@ -95,7 +95,7 @@ Any Ollama model with tool and JSON schema support works via `LLM_MODEL`. Small 
 
 ## Usage, cost and tracing
 
-Every provider call emits an OpenTelemetry span following the GenAI semantic conventions and reports its token usage. The CLIs print a summary per model with an estimated cost (list prices in [`recipes/pricing.json`](recipes/pricing.json), dated) to stderr, so stdout stays JSON. Register an OpenTelemetry SDK in your app to export the spans; see [porting guide §9](docs/porting-guide.md#9-telemetry).
+Every provider call emits an OpenTelemetry span following the GenAI semantic conventions and reports its token usage. The CLIs print a summary per model with an estimated cost (list prices in [`recipes/pricing.json`](recipes/pricing.json), dated) to stderr, so stdout stays JSON. Prompt caching is on by default (Anthropic automatic caching, OpenAI caches by itself); cache reads and writes are reported and priced separately. Register an OpenTelemetry SDK in your app to export the spans; see [porting guide §9](docs/porting-guide.md#9-telemetry).
 
 ## Quick start
 

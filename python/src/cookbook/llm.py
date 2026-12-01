@@ -86,8 +86,9 @@ class AnthropicClient:
                 system=system,
                 messages=[{"role": "user", "content": user}],
                 output_config={"format": {"type": "json_schema", "schema": schema}},
+                **_anthropic_cache(),
             )
-            usage.set(response.usage.input_tokens, response.usage.output_tokens)
+            usage.set(*_anthropic_usage(response.usage))
         if response.stop_reason in ("max_tokens", "refusal"):
             raise LlmError(f"{schema_name}: stop_reason={response.stop_reason}", code=response.stop_reason)
         text = next((block.text for block in response.content if block.type == "text"), None)
@@ -109,8 +110,9 @@ class AnthropicClient:
                 system=system,
                 messages=_to_anthropic(messages),
                 **kwargs,
+                **_anthropic_cache(),
             )
-            usage.set(response.usage.input_tokens, response.usage.output_tokens)
+            usage.set(*_anthropic_usage(response.usage))
         if response.stop_reason in ("max_tokens", "refusal"):
             raise LlmError(f"chat: stop_reason={response.stop_reason}", code=response.stop_reason)
         texts = [block.text for block in response.content if block.type == "text"]
@@ -125,12 +127,16 @@ class AnthropicClient:
         with (
             observe("anthropic", self._model, "chat") as usage,
             self._client.messages.stream(
-                model=self._model, max_tokens=self._max_tokens, system=system, messages=_to_anthropic(messages)
+                model=self._model,
+                max_tokens=self._max_tokens,
+                system=system,
+                messages=_to_anthropic(messages),
+                **_anthropic_cache(),
             ) as stream,
         ):
             yield from stream.text_stream
             final = stream.get_final_message()
-            usage.set(final.usage.input_tokens, final.usage.output_tokens)
+            usage.set(*_anthropic_usage(final.usage))
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         raise LlmError(
@@ -226,9 +232,31 @@ class OpenAIClient:
         return {"text": response.output_text or None, "tool_calls": calls}
 
 
-def _openai_usage(response: Any) -> tuple[int | None, int | None]:
+def _openai_usage(response: Any) -> tuple[int | None, int | None, int | None, None]:
+    """OpenAI caches long prompt prefixes automatically; cached_tokens is part of input_tokens."""
     usage = getattr(response, "usage", None)
-    return (usage.input_tokens, usage.output_tokens) if usage else (None, None)
+    if not usage:
+        return None, None, None, None
+    details = getattr(usage, "input_tokens_details", None)
+    return usage.input_tokens, usage.output_tokens, getattr(details, "cached_tokens", None), None
+
+
+def prompt_cache_enabled() -> bool:
+    """PROMPT_CACHE=off disables explicit prompt caching (Anthropic); on by default."""
+    return os.environ.get("PROMPT_CACHE", "on").lower() not in ("off", "false", "0")
+
+
+def _anthropic_cache() -> dict[str, Any]:
+    """Automatic caching: one top-level marker, the API caches up to the last cacheable block and moves it forward
+    as the conversation grows. Prompts below the model's minimum (e.g. 512 tokens) are simply not cached."""
+    return {"cache_control": {"type": "ephemeral"}} if prompt_cache_enabled() else {}
+
+
+def _anthropic_usage(usage: Any) -> tuple[int, int, int, int]:
+    """Anthropic's input_tokens excludes cache reads and writes; the neutral total includes them."""
+    read = getattr(usage, "cache_read_input_tokens", None) or 0
+    write = getattr(usage, "cache_creation_input_tokens", None) or 0
+    return usage.input_tokens + read + write, usage.output_tokens, read, write
 
 
 def _to_openai(messages: list[Message]) -> list[Json]:
