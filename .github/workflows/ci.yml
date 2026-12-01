@@ -73,6 +73,14 @@ jobs:
       - run: mvn -B -f ../java install -DskipTests
       - run: mvn -B verify
 
+  docker:
+    # The compose stack must keep building (UI + server images); the Ollama services use public images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose build
+      - run: docker compose config --quiet
+
   mcp-interop:
     # MCP is a protocol: a client in one language must work with a server in another
     runs-on: ubuntu-latest

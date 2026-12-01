@@ -50,3 +50,5 @@ jobs:
           uv run cookbook 01-prompt-chaining
           uv run cookbook 02-routing
           uv run cookbook 03-parallelization
+          # Streaming end to end (provider stream events -> text deltas)
+          uv run cookbook bb-08-streaming

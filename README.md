@@ -100,6 +100,10 @@ Every provider call emits an OpenTelemetry span following the GenAI semantic con
 ## Quick start
 
 ```bash
+# Everything in containers: UI on http://localhost:4200 (API keys from .env)
+docker compose up --build
+docker compose --profile ollama up --build         # plus local Ollama models, no API keys (LLM_PROVIDER=ollama)
+
 # Python
 cd python && uv sync && uv run pytest
 uv run cookbook 01-prompt-chaining                 # live call, uses the fixture's example input
