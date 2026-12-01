@@ -8,8 +8,17 @@ import { round4 } from "../text.js";
 const recipe = new Recipe("evals/retrieval-quality");
 
 type Stage = keyof Rankings;
-interface GoldenQuery { id: string; query: string; kind: string; relevant: string[] }
-interface Metrics { recall: number; mrr: number; ndcg: number }
+interface GoldenQuery {
+  id: string;
+  query: string;
+  kind: string;
+  relevant: string[];
+}
+interface Metrics {
+  recall: number;
+  mrr: number;
+  ndcg: number;
+}
 
 export const recall = (ranking: string[], relevant: Set<string>, k: number) =>
   ranking.slice(0, k).filter((d) => relevant.has(d)).length / relevant.size;
@@ -37,7 +46,10 @@ export interface RetrievalQualityResult {
   per_query: { id: string; kind: string; ndcg: Partial<Record<Stage, number>> }[];
 }
 
-export async function run(llm: LlmClient, input: { rerank?: boolean; limit?: number | null }): Promise<RetrievalQualityResult> {
+export async function run(
+  llm: LlmClient,
+  input: { rerank?: boolean; limit?: number | null },
+): Promise<RetrievalQualityResult> {
   const config = recipe.config<{ k: number; stages: Stage[] }>();
   const k = config.k;
   const rerank = input.rerank ?? true;
@@ -65,11 +77,14 @@ export async function run(llm: LlmClient, input: { rerank?: boolean; limit?: num
 
   const n = queries.length;
   const summary = Object.fromEntries(
-    stages.map((s) => [s, {
-      recall: n ? round4(totals[s].recall / n) : 0,
-      mrr: n ? round4(totals[s].mrr / n) : 0,
-      ndcg: n ? round4(totals[s].ndcg / n) : 0,
-    }]),
+    stages.map((s) => [
+      s,
+      {
+        recall: n ? round4(totals[s].recall / n) : 0,
+        mrr: n ? round4(totals[s].mrr / n) : 0,
+        ndcg: n ? round4(totals[s].ndcg / n) : 0,
+      },
+    ]),
   );
   return { queries: n, k, stages: summary, per_query: perQuery };
 }

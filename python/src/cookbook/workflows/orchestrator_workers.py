@@ -25,8 +25,10 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
 
     # Orchestrator: decide which subtasks exist
     plan = llm.complete_json(
-        system, recipe.prompt("orchestrator.user", topic=topic, target_length=target_length, style=style),
-        "orchestrator_plan", recipe.schema("orchestrator_plan"),
+        system,
+        recipe.prompt("orchestrator.user", topic=topic, target_length=target_length, style=style),
+        "orchestrator_plan",
+        recipe.schema("orchestrator_plan"),
     )
     logger.info("planned %d sections", len(plan["sections"]))
 
@@ -37,11 +39,16 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
         content = llm.complete_json(
             system,
             recipe.prompt(
-                "worker.user", topic=topic, section_type=task["section_type"], description=task["description"],
-                style_guide=task["style_guide"], target_length=task["target_length"],
+                "worker.user",
+                topic=topic,
+                section_type=task["section_type"],
+                description=task["description"],
+                style_guide=task["style_guide"],
+                target_length=task["target_length"],
                 previous_sections=_format_sections(sections) or "This is the first section.",
             ),
-            "section_content", recipe.schema("section_content"),
+            "section_content",
+            recipe.schema("section_content"),
         )
         sections.append({"section_type": task["section_type"], "content": content})
 
@@ -49,6 +56,7 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
     review = llm.complete_json(
         system,
         recipe.prompt("reviewer.user", topic=topic, audience=plan["target_audience"], sections=_format_sections(sections)),
-        "review_feedback", recipe.schema("review_feedback"),
+        "review_feedback",
+        recipe.schema("review_feedback"),
     )
     return {"plan": plan, "sections": sections, "review": review}

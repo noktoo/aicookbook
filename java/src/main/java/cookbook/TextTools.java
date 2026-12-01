@@ -6,7 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Small, deterministic text helpers shared by retrieval and the hash embedder (same rules in every language). */
+/**
+ * Small, deterministic text helpers shared by retrieval and the hash embedder (same rules in every
+ * language).
+ */
 public final class TextTools {
     private static final Pattern NON_ALNUM = Pattern.compile("[^a-z0-9]+");
 
@@ -14,7 +17,9 @@ public final class TextTools {
 
     /** Lowercase, split on anything that is not an ASCII letter or digit, drop empty pieces. */
     public static List<String> tokenize(String text) {
-        return Arrays.stream(NON_ALNUM.split(text.toLowerCase(Locale.ROOT))).filter(t -> !t.isEmpty()).toList();
+        return Arrays.stream(NON_ALNUM.split(text.toLowerCase(Locale.ROOT)))
+                .filter(t -> !t.isEmpty())
+                .toList();
     }
 
     /** FNV-1a 32 over the UTF-8 bytes, as an unsigned value in a long. */

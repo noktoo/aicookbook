@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.SerializationFeature;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -21,14 +22,18 @@ import java.util.regex.Pattern;
 /** Loads the shared, language-neutral recipe assets (prompts, schemas, config, fixtures). */
 public final class Recipe {
 
-    /** snake_case on the wire, camelCase in Java: matches the shared schemas and the HTTP contract. */
-    public static final ObjectMapper JSON = new ObjectMapper()
-            .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
-            .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
-            .enable(SerializationFeature.INDENT_OUTPUT);
+    /**
+     * snake_case on the wire, camelCase in Java: matches the shared schemas and the HTTP contract.
+     */
+    public static final ObjectMapper JSON =
+            new ObjectMapper()
+                    .setPropertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                    .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true)
+                    .enable(SerializationFeature.INDENT_OUTPUT);
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{(\\w+)\\}\\}");
-    private static final DateTimeFormatter TODAY = DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US);
+    private static final DateTimeFormatter TODAY =
+            DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US);
 
     public record FixtureCase(String id, JsonNode input, JsonNode mock, JsonNode expect) {}
 
@@ -36,12 +41,15 @@ public final class Recipe {
 
     public Recipe(String path) {
         this.root = recipesDir().resolve(path);
-        if (!Files.isDirectory(root)) throw new IllegalStateException("Recipe folder not found: " + root);
+        if (!Files.isDirectory(root))
+            throw new IllegalStateException("Recipe folder not found: " + root);
     }
 
     public static Path recipesDir() {
         String fromEnv = System.getenv("COOKBOOK_RECIPES_DIR");
-        return fromEnv != null ? Path.of(fromEnv) : Path.of("..", "recipes").toAbsolutePath().normalize();
+        return fromEnv != null
+                ? Path.of(fromEnv)
+                : Path.of("..", "recipes").toAbsolutePath().normalize();
     }
 
     public Path root() {
@@ -83,8 +91,10 @@ public final class Recipe {
         StringBuilder out = new StringBuilder();
         while (matcher.find()) {
             String key = matcher.group(1);
-            if (!variables.containsKey(key)) throw new IllegalArgumentException("Missing template variable: " + key);
-            matcher.appendReplacement(out, Matcher.quoteReplacement(String.valueOf(variables.get(key))));
+            if (!variables.containsKey(key))
+                throw new IllegalArgumentException("Missing template variable: " + key);
+            matcher.appendReplacement(
+                    out, Matcher.quoteReplacement(String.valueOf(variables.get(key))));
         }
         return matcher.appendTail(out).toString();
     }

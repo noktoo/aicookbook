@@ -32,7 +32,10 @@ public static class Agent
         var required = new JsonArray(properties.Select(p => (JsonNode?)JsonValue.Create(p.Key)).ToArray());
         return JsonSerializer.SerializeToElement(new JsonObject
         {
-            ["type"] = "object", ["properties"] = properties, ["required"] = required, ["additionalProperties"] = false,
+            ["type"] = "object",
+            ["properties"] = properties,
+            ["required"] = required,
+            ["additionalProperties"] = false,
         });
     }
 
@@ -44,7 +47,9 @@ public static class Agent
         var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var transport = new StdioClientTransport(new StdioClientTransportOptions
         {
-            Name = "support-server", Command = parts[0], Arguments = parts.Skip(1).ToList(),
+            Name = "support-server",
+            Command = parts[0],
+            Arguments = parts.Skip(1).ToList(),
         });
         return (await McpClient.CreateAsync(transport, cancellationToken: ct), null);
     }

@@ -186,9 +186,21 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
                 final = call["arguments"]
         if final is not None:
             citations = [{"file": c["file"], "line": c["line"], "quote": c["quote"]} for c in final["citations"]]
-            return {"status": "answered", "answer": final["answer"], "citations": citations,
-                    "grounded": bool(citations), "steps": step, "tool_calls": executed}
+            return {
+                "status": "answered",
+                "answer": final["answer"],
+                "citations": citations,
+                "grounded": bool(citations),
+                "steps": step,
+                "tool_calls": executed,
+            }
 
     logger.warning("max steps reached")
-    return {"status": "max_steps_reached", "answer": None, "citations": [], "grounded": False,
-            "steps": max_steps, "tool_calls": executed}
+    return {
+        "status": "max_steps_reached",
+        "answer": None,
+        "citations": [],
+        "grounded": False,
+        "steps": max_steps,
+        "tool_calls": executed,
+    }

@@ -6,8 +6,16 @@ import { ask } from "../workflows/structured.js";
 
 const recipe = new Recipe("building-blocks/06-recovery");
 
-interface Config { max_attempts: number; backoff_ms: number; fallback_message: string }
-interface UserInfo { name: string; email: string; age: number | null }
+interface Config {
+  max_attempts: number;
+  backoff_ms: number;
+  fallback_message: string;
+}
+interface UserInfo {
+  name: string;
+  email: string;
+  age: number | null;
+}
 export interface RecoveryResult {
   status: "ok" | "degraded" | "fallback";
   attempts: number;

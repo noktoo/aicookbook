@@ -4,8 +4,14 @@ import type { LlmClient } from "../llm.js";
 
 const recipe = new Recipe("building-blocks/07-feedback");
 
-export interface Decision { approved: boolean; comment?: string }
-export interface FeedbackInput { request: string; decisions?: Decision[] }
+export interface Decision {
+  approved: boolean;
+  comment?: string;
+}
+export interface FeedbackInput {
+  request: string;
+  decisions?: Decision[];
+}
 export interface FeedbackResult {
   status: "approved" | "rejected" | "pending_approval";
   draft: string;
@@ -29,11 +35,14 @@ export async function run(llm: LlmClient, input: FeedbackInput): Promise<Feedbac
     if (decision.approved) return { status: "approved", draft, revisions, reviews };
     if (revisions === maxRevisions) return { status: "rejected", draft, revisions, reviews };
 
-    draft = (await llm.chat(system, [
-      { role: "user", content: input.request },
-      { role: "assistant", content: draft },
-      { role: "user", content: recipe.prompt("revise.user", { comment: decision.comment ?? "" }) },
-    ])).text ?? "";
+    draft =
+      (
+        await llm.chat(system, [
+          { role: "user", content: input.request },
+          { role: "assistant", content: draft },
+          { role: "user", content: recipe.prompt("revise.user", { comment: decision.comment ?? "" }) },
+        ])
+      ).text ?? "";
     revisions++;
   }
 }

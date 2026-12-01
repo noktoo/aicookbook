@@ -6,7 +6,10 @@ import { Runtime, runLoop, type RuntimeConfig } from "./runtime.js";
 
 const recipe = new Recipe("agents/harness");
 
-interface HarnessConfig extends RuntimeConfig { file_tools: string[]; max_steps: number }
+interface HarnessConfig extends RuntimeConfig {
+  file_tools: string[];
+  max_steps: number;
+}
 
 export async function run(llm: LlmClient, input: { task: string }): Promise<Json> {
   const config = recipe.config<HarnessConfig>();
@@ -16,8 +19,15 @@ export async function run(llm: LlmClient, input: { task: string }): Promise<Json
     ...recipe.json<ToolDefinition[]>("tools.json"),
   ];
   const outcome = await runLoop(
-    llm, recipe.prompt("system"), input.task, tools, runtime.execute, config.max_steps,
-    "submit_report", runtime.checkRefundId, recipe.prompt("reminder"),
+    llm,
+    recipe.prompt("system"),
+    input.task,
+    tools,
+    runtime.execute,
+    config.max_steps,
+    "submit_report",
+    runtime.checkRefundId,
+    recipe.prompt("reminder"),
   );
   return {
     status: outcome.status,

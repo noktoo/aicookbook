@@ -46,8 +46,12 @@ public sealed class Billing(int limit)
         foreach (var t in found) _verified[t.TransactionId] = t;
         var list = new JsonArray(found.Select(t => (JsonNode)new JsonObject
         {
-            ["transaction_id"] = t.TransactionId, ["amount"] = t.Amount, ["status"] = t.Status, ["duplicate_of"] = t.DuplicateOf,
-            ["refund_eligible"] = t.DuplicateOf is not null, ["payment_method"] = t.PaymentMethod,
+            ["transaction_id"] = t.TransactionId,
+            ["amount"] = t.Amount,
+            ["status"] = t.Status,
+            ["duplicate_of"] = t.DuplicateOf,
+            ["refund_eligible"] = t.DuplicateOf is not null,
+            ["payment_method"] = t.PaymentMethod,
         }).ToArray());
         return (new JsonObject { ["transactions"] = list }, "executed");
     }
@@ -70,15 +74,20 @@ public sealed class Billing(int limit)
             Pending.Add(new PendingApproval(tid, txn.Amount, Text(args, "reason")));
             return (new JsonObject
             {
-                ["status"] = "pending_approval", ["transaction_id"] = tid, ["reason"] = $"refunds over ${limit} need L2 approval",
+                ["status"] = "pending_approval",
+                ["transaction_id"] = tid,
+                ["reason"] = $"refunds over ${limit} need L2 approval",
             }, "pending_approval");
         }
         var refund = new IssuedRefund($"ref_{Refunds.Count + 1:000}", tid, txn.Amount);
         Refunds.Add(refund);
         return (new JsonObject
         {
-            ["refund_id"] = refund.RefundId, ["transaction_id"] = tid, ["amount"] = txn.Amount,
-            ["status"] = "processed", ["eta"] = "3-5 business days",
+            ["refund_id"] = refund.RefundId,
+            ["transaction_id"] = tid,
+            ["amount"] = txn.Amount,
+            ["status"] = "processed",
+            ["eta"] = "3-5 business days",
         }, "executed");
     }
 }

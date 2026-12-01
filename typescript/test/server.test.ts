@@ -25,7 +25,9 @@ describe("HTTP contract", () => {
 
   it("runs a recipe", async () => {
     const res = await fetch(`${base}/api/recipes/03-parallelization/run`, {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(fixture.input),
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(fixture.input),
     });
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ valid: true });
@@ -48,7 +50,10 @@ describe("SSE streaming", () => {
   afterAll(() => void streaming.close());
 
   it("sends delta events, then done with the result", async () => {
-    const res = await fetch(`${url}/bb-08-streaming/stream`, { method: "POST", body: JSON.stringify({ prompt: "hi" }) });
+    const res = await fetch(`${url}/bb-08-streaming/stream`, {
+      method: "POST",
+      body: JSON.stringify({ prompt: "hi" }),
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/event-stream");
     expect(await res.text()).toBe(
@@ -70,7 +75,8 @@ describe("SSE streaming", () => {
     await new Promise<void>((resolve) => failing.listen(0, "127.0.0.1", resolve));
     const port = (failing.address() as AddressInfo).port;
     const res = await fetch(`http://127.0.0.1:${port}/api/recipes/bb-08-streaming/stream`, {
-      method: "POST", body: JSON.stringify({ prompt: "hi" }),
+      method: "POST",
+      body: JSON.stringify({ prompt: "hi" }),
     });
     expect(res.status).toBe(502);
     failing.close();

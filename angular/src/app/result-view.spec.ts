@@ -20,14 +20,21 @@ describe('ResultView', () => {
       ],
     });
     expect(el.querySelector('.answer')?.textContent).toBe('At 03:47 UTC.');
-    expect([...el.querySelectorAll('.badge')].map((b) => b.textContent?.trim())).toEqual(['answered', 'grounded']);
+    expect([...el.querySelectorAll('.badge')].map((b) => b.textContent?.trim())).toEqual([
+      'answered',
+      'grounded',
+    ]);
     const items = [...el.querySelectorAll('.citations li code')].map((c) => c.textContent);
     expect(items).toEqual(['notes.md:31', 'https://gov.example/x']);
   });
 
   it('renders rankings as one column per stage', () => {
     const el = render({ rankings: { bm25: ['a', 'b'], hybrid: ['b'] } });
-    expect([...el.querySelectorAll('.rankings th')].map((t) => t.textContent)).toEqual(['#', 'bm25', 'hybrid']);
+    expect([...el.querySelectorAll('.rankings th')].map((t) => t.textContent)).toEqual([
+      '#',
+      'bm25',
+      'hybrid',
+    ]);
     expect(el.querySelectorAll('.rankings tbody tr').length).toBe(2);
   });
 
@@ -35,7 +42,12 @@ describe('ResultView', () => {
     const el = render({
       stages: { bm25: { recall: 0.5, mrr: 0.25 } },
       tool_calls: [
-        { name: 'issue_refund', arguments: { amount: 500 }, result: { error: 'needs approval' }, decision: 'pending_approval' },
+        {
+          name: 'issue_refund',
+          arguments: { amount: 500 },
+          result: { error: 'needs approval' },
+          decision: 'pending_approval',
+        },
         { name: 'read_file', arguments: { path: 'a.md' }, result: {}, decision: 'executed' },
       ],
     });
@@ -45,6 +57,8 @@ describe('ResultView', () => {
   });
 
   it('always offers the raw JSON', () => {
-    expect(render({ valid: true }).querySelector('details pre')?.textContent).toContain('"valid": true');
+    expect(render({ valid: true }).querySelector('details pre')?.textContent).toContain(
+      '"valid": true',
+    );
   });
 });

@@ -6,7 +6,9 @@ import type { CalendarValidation, ParallelizationResult, SecurityCheck } from ".
 
 const recipe = new Recipe("workflows/03-parallelization");
 
-export interface ParallelizationInput { user_input: string }
+export interface ParallelizationInput {
+  user_input: string;
+}
 
 export async function run(llm: LlmClient, input: ParallelizationInput): Promise<ParallelizationResult> {
   const check = <T>(name: string) => ask<T>(llm, recipe, recipe.prompt(`${name}.system`), input.user_input, name);

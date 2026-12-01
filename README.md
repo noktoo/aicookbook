@@ -141,6 +141,7 @@ The original also has examples that demonstrate one library or one vendor produc
 2. Add the prompts, schemas, `config.json` and `fixtures/cases.json` (at least one happy path and one early exit).
 3. Implement it in Python first (reference), register it, and get the fixture tests green.
 4. Port it to the other languages until their fixture tests pass too.
+5. Keep the linters green; CI enforces them: Python `uv run ruff check && uv run ruff format --check && uv run mypy`, TypeScript and Angular `npm run lint` (oxlint + Prettier), C# `dotnet format whitespace --folder --verify-no-changes`, Java `scripts/format.sh --check` (google-java-format, AOSP style).
 
 See [docs/porting-guide.md](docs/porting-guide.md) for the conventions (schema subset, naming, mock semantics, HTTP contract).
 

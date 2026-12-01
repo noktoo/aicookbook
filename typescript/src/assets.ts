@@ -63,6 +63,9 @@ export function render(template: string, variables: Record<string, string | numb
 /** Formats a date like "Monday, November 30, 2026" regardless of the host locale. */
 export function todayText(date = new Date()): string {
   return new Intl.DateTimeFormat("en-US", {
-    weekday: "long", month: "long", day: "numeric", year: "numeric",
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
   }).format(date);
 }

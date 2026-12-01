@@ -39,7 +39,9 @@ public static class EvaluatorOptimizer
             var draft = await llm.AskAsync<Draft>(Recipe, Recipe.Prompt("generator.system"),
                 Recipe.Prompt("generator.user", new Dictionary<string, object>
                 {
-                    ["task"] = input.Task, ["criteria"] = criteria, ["previous_attempts"] = FormatAttempts(history),
+                    ["task"] = input.Task,
+                    ["criteria"] = criteria,
+                    ["previous_attempts"] = FormatAttempts(history),
                 }), "draft", ct);
 
             // Cheap rule checks first; the LLM evaluator only judges what code cannot
@@ -50,7 +52,9 @@ public static class EvaluatorOptimizer
                 evaluation = await llm.AskAsync<Evaluation>(Recipe, Recipe.Prompt("evaluator.system"),
                     Recipe.Prompt("evaluator.user", new Dictionary<string, object>
                     {
-                        ["task"] = input.Task, ["criteria"] = criteria, ["draft"] = draft.Content,
+                        ["task"] = input.Task,
+                        ["criteria"] = criteria,
+                        ["draft"] = draft.Content,
                     }), "evaluation", ct);
                 evaluatedBy = "llm";
             }

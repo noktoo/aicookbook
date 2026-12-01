@@ -26,7 +26,9 @@ Json = dict[str, Any]
 
 _SCRIPT_STYLE = re.compile(r"<(script|style)\b[^>]*>[\s\S]*?</\1\s*>", re.IGNORECASE)
 _COMMENT = re.compile(r"<!--[\s\S]*?-->")
-_BREAK = re.compile(r"<br\s*/?>|</(p|div|h[1-6]|li|tr|title|article|section|main|nav|header|footer|ul|ol|table)\s*>", re.IGNORECASE)
+_BREAK = re.compile(
+    r"<br\s*/?>|</(p|div|h[1-6]|li|tr|title|article|section|main|nav|header|footer|ul|ol|table)\s*>", re.IGNORECASE
+)
 _TAG = re.compile(r"<[^>]*>")
 _TITLE = re.compile(r"<title[^>]*>([\s\S]*?)</title\s*>", re.IGNORECASE)
 _SPACES = re.compile(r"[ \t\r\f\v]+")
@@ -104,8 +106,10 @@ class LiveWeb:
         request = urllib.request.Request(url, headers={"Accept": "application/json", "X-Subscription-Token": key})
         with self.opener.open(request, timeout=self.timeout) as response:
             data = json.loads(response.read())
-        return [{"title": r.get("title", ""), "url": r.get("url", ""), "snippet": html_to_text(r.get("description", ""))}
-                for r in (data.get("web") or {}).get("results", [])]
+        return [
+            {"title": r.get("title", ""), "url": r.get("url", ""), "snippet": html_to_text(r.get("description", ""))}
+            for r in (data.get("web") or {}).get("results", [])
+        ]
 
     def fetch(self, url: str) -> str:
         request = urllib.request.Request(url, headers={"User-Agent": "polyglot-ai-cookbook/1.0"})
@@ -136,7 +140,7 @@ class Research:
 
     def allowed_host(self, url: str) -> tuple[str | None, str | None]:
         """Egress control in code: https only, and the host must be an allowed domain or a subdomain of one."""
-        if not url[:8].lower() == "https://":
+        if url[:8].lower() != "https://":
             return None, "only https URLs are allowed"
         try:
             host = (urllib.parse.urlsplit(url).hostname or "").lower()
@@ -159,7 +163,7 @@ class Research:
     def web_search(self, query: str) -> Json:
         try:
             results = self.web.search(query, self.config["search_results"])
-        except Exception as e:  # noqa: BLE001 - tool errors go back to the model
+        except Exception as e:
             return {"error": f"web search failed: {e}"}
         allowed = [r for r in results if self.allowed_host(r["url"])[0] is not None]
         return {"results": allowed, "filtered": len(results) - len(allowed)}
@@ -172,7 +176,7 @@ class Research:
             html = self.web.fetch(url)
         except PageNotFound:
             return {"error": f"page not found: {url}"}
-        except Exception as e:  # noqa: BLE001
+        except Exception as e:
             return {"error": f"fetch failed: {e}"}
         text = html_to_text(html)
         limit = self.config["max_page_chars"]
@@ -223,8 +227,15 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
     research = Research(create_web())
     tools = recipe.json("tools.json")
     outcome = run_loop(
-        llm, recipe.prompt("system"), input["question"], tools, research.execute, research.config["max_steps"],
-        finish="submit_answer", validate=research.verify, reminder=recipe.prompt("reminder"),
+        llm,
+        recipe.prompt("system"),
+        input["question"],
+        tools,
+        research.execute,
+        research.config["max_steps"],
+        finish="submit_answer",
+        validate=research.verify,
+        reminder=recipe.prompt("reminder"),
     )
     final = outcome["final"]
     citations = final["citations"] if final else []

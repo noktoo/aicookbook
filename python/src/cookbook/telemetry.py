@@ -8,9 +8,10 @@ attributes gen_ai.provider.name, gen_ai.operation.name, gen_ai.request.model, ge
 from __future__ import annotations
 
 import time
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterator
+from typing import Any
 
 from opentelemetry import trace
 
@@ -74,8 +75,16 @@ def observe(provider: str, model: str, operation: str, schema_name: str | None =
                 span.set_attribute("gen_ai.usage.input_tokens", usage.input_tokens)
             if usage.output_tokens is not None:
                 span.set_attribute("gen_ai.usage.output_tokens", usage.output_tokens)
-            call = LlmCall(provider, model, operation, schema_name, usage.input_tokens, usage.output_tokens,
-                           (time.perf_counter() - start) * 1000, error)
+            call = LlmCall(
+                provider,
+                model,
+                operation,
+                schema_name,
+                usage.input_tokens,
+                usage.output_tokens,
+                (time.perf_counter() - start) * 1000,
+                error,
+            )
             for listener in list(_listeners):
                 listener(call)
 

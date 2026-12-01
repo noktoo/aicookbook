@@ -7,7 +7,12 @@ import { Recipe } from "../src/assets.js";
 import { strictSchema } from "../src/mcp/agent.js";
 import { createSupportServer } from "../src/mcp/supportServer.js";
 
-interface ServerCase { id: string; list_tools?: string[]; call?: { tool: string; arguments: Record<string, unknown> }; expect?: unknown }
+interface ServerCase {
+  id: string;
+  list_tools?: string[];
+  call?: { tool: string; arguments: Record<string, unknown> };
+  expect?: unknown;
+}
 const cases = new Recipe("mcp/support-server").cases() as unknown as ServerCase[];
 
 async function check(client: Client, c: ServerCase) {
@@ -48,8 +53,13 @@ describe("support server", () => {
   }, 30_000);
 
   it("normalises SDK schemas for strict mode", () => {
-    expect(strictSchema({ type: "object", properties: { order_id: { type: "string", title: "x" } }, $schema: "y" })).toEqual({
-      type: "object", properties: { order_id: { type: "string" } }, required: ["order_id"], additionalProperties: false,
+    expect(
+      strictSchema({ type: "object", properties: { order_id: { type: "string", title: "x" } }, $schema: "y" }),
+    ).toEqual({
+      type: "object",
+      properties: { order_id: { type: "string" } },
+      required: ["order_id"],
+      additionalProperties: false,
     });
   });
 });

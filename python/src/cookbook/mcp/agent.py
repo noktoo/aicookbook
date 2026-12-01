@@ -53,9 +53,10 @@ async def _run(llm: LlmClient, input: dict[str, Any], server: Any) -> dict[str, 
     # The session is closed when the block exits, also on errors (lifecycle)
     async with Client(server) as client:
         listed = (await client.list_tools()).tools
-        tools = [{"name": t.name, "description": t.description or "", "input_schema": strict_schema(t.input_schema)}
-                 for t in listed]
-        known = {t["name"] for t in tools}
+        tools = [
+            {"name": t.name, "description": t.description or "", "input_schema": strict_schema(t.input_schema)} for t in listed
+        ]
+        known = {t.name for t in listed}
         system, max_steps = recipe.prompt("system"), recipe.config()["max_steps"]
         messages: list[dict[str, Any]] = [{"role": "user", "content": input["question"]}]
         executed: list[dict[str, Any]] = []

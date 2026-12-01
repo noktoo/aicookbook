@@ -29,7 +29,8 @@ export function parseSseBlock(block: string): StreamEvent | null {
   const payload = JSON.parse(data.join('\n')) as Record<string, unknown>;
   if (event === 'delta') return { type: 'delta', text: String(payload['text'] ?? '') };
   if (event === 'done') return { type: 'done', result: payload['result'] };
-  if (event === 'error') return { type: 'error', error: String(payload['error'] ?? 'stream error') };
+  if (event === 'error')
+    return { type: 'error', error: String(payload['error'] ?? 'stream error') };
   return null;
 }
 

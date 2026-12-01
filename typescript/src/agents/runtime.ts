@@ -11,7 +11,12 @@ export type Decision = "executed" | "blocked" | "pending_approval";
 export type Execute = (name: string, args: Json) => [Json, Decision];
 /** The loop also accepts an asynchronous executor (delegation runs a whole subagent). */
 export type LoopExecute = (name: string, args: Json) => [Json, Decision] | Promise<[Json, Decision]>;
-export interface LoggedCall { name: string; arguments: Json; result: Json; decision: Decision }
+export interface LoggedCall {
+  name: string;
+  arguments: Json;
+  result: Json;
+  decision: Decision;
+}
 
 interface Transaction {
   transaction_id: string;
@@ -40,23 +45,35 @@ export class Billing {
   constructor(private readonly limit: number) {}
 
   check(args: Json): [Json, Decision] {
-    const found = this.transactions.filter((t) => t.customer_id === args.customer_id && t.date === args.transaction_date);
-    if (!found.length) return [{ error: `no transactions for ${args.customer_id} on ${args.transaction_date}` }, "executed"];
+    const found = this.transactions.filter(
+      (t) => t.customer_id === args.customer_id && t.date === args.transaction_date,
+    );
+    if (!found.length)
+      return [{ error: `no transactions for ${args.customer_id} on ${args.transaction_date}` }, "executed"];
     for (const t of found) this.verified.set(t.transaction_id, t);
-    return [{
-      transactions: found.map((t) => ({
-        transaction_id: t.transaction_id, amount: t.amount, status: t.status, duplicate_of: t.duplicate_of,
-        refund_eligible: t.duplicate_of !== null, payment_method: t.payment_method,
-      })),
-    }, "executed"];
+    return [
+      {
+        transactions: found.map((t) => ({
+          transaction_id: t.transaction_id,
+          amount: t.amount,
+          status: t.status,
+          duplicate_of: t.duplicate_of,
+          refund_eligible: t.duplicate_of !== null,
+          payment_method: t.payment_method,
+        })),
+      },
+      "executed",
+    ];
   }
 
   refund(args: Json): [Json, Decision] {
     const tid = String(args.transaction_id ?? "");
     const txn = this.verified.get(tid);
     if (!txn) return [{ error: `verify transaction ${tid} with check_payment_gateway first` }, "blocked"];
-    if (txn.customer_id !== args.customer_id) return [{ error: `transaction ${tid} does not belong to ${args.customer_id}` }, "blocked"];
-    if (txn.duplicate_of === null) return [{ error: `transaction ${tid} is not refund-eligible (not a duplicate)` }, "blocked"];
+    if (txn.customer_id !== args.customer_id)
+      return [{ error: `transaction ${tid} does not belong to ${args.customer_id}` }, "blocked"];
+    if (txn.duplicate_of === null)
+      return [{ error: `transaction ${tid} is not refund-eligible (not a duplicate)` }, "blocked"];
     if ([...this.refunds, ...this.pending].some((r) => r.transaction_id === tid)) {
       return [{ error: `transaction ${tid} was already refunded or is pending approval` }, "blocked"];
     }
@@ -65,9 +82,16 @@ export class Billing {
     }
     if (txn.amount > this.limit) {
       this.pending.push({ transaction_id: tid, amount: txn.amount, reason: String(args.reason ?? "") });
-      return [{ status: "pending_approval", transaction_id: tid, reason: `refunds over $${this.limit} need L2 approval` }, "pending_approval"];
+      return [
+        { status: "pending_approval", transaction_id: tid, reason: `refunds over $${this.limit} need L2 approval` },
+        "pending_approval",
+      ];
     }
-    const refund = { refund_id: `ref_${String(this.refunds.length + 1).padStart(3, "0")}`, transaction_id: tid, amount: txn.amount };
+    const refund = {
+      refund_id: `ref_${String(this.refunds.length + 1).padStart(3, "0")}`,
+      transaction_id: tid,
+      amount: txn.amount,
+    };
     this.refunds.push(refund);
     return [{ ...refund, status: "processed", eta: "3-5 business days" }, "executed"];
   }
@@ -80,7 +104,10 @@ export class Runtime {
   readonly definitions: Map<string, ToolDefinition>;
   private toolCalls = 0;
 
-  constructor(private readonly config: RuntimeConfig, recipeRoot: string) {
+  constructor(
+    private readonly config: RuntimeConfig,
+    recipeRoot: string,
+  ) {
     const rag = new Recipe("knowledge/agentic-rag");
     this.notes = new NotesTools(resolve(recipeRoot, config.knowledge_dir), rag.config<RagConfig>());
     this.billing = new Billing(config.auto_refund_limit);
@@ -113,7 +140,9 @@ export class Runtime {
   readonly checkRefundId = (report: Json): string[] => {
     const rid = report.refund_id;
     if (rid === null || rid === undefined) return [];
-    return this.billing.refunds.some((r) => r.refund_id === rid) ? [] : [`refund_id ${String(rid)} was not issued in this case`];
+    return this.billing.refunds.some((r) => r.refund_id === rid)
+      ? []
+      : [`refund_id ${String(rid)} was not issued in this case`];
   };
 }
 
@@ -126,8 +155,15 @@ export interface LoopOutcome {
 
 /** A bounded agent loop. With `finish`, only an accepted call of that tool ends it; without, a text answer does. */
 export async function runLoop(
-  llm: LlmClient, system: string, task: string, tools: ToolDefinition[], execute: LoopExecute, maxSteps: number,
-  finish?: string, validate?: (args: Json) => string[], reminder?: string,
+  llm: LlmClient,
+  system: string,
+  task: string,
+  tools: ToolDefinition[],
+  execute: LoopExecute,
+  maxSteps: number,
+  finish?: string,
+  validate?: (args: Json) => string[],
+  reminder?: string,
 ): Promise<LoopOutcome> {
   const messages: Message[] = [{ role: "user", content: task }];
   const calls: LoggedCall[] = [];
@@ -150,12 +186,16 @@ export async function runLoop(
         [result, decision] = [{ error: `tool ${call.name} is not available to this agent` }, "blocked"];
       } else if (call.name === finish) {
         const problems = validate ? validate(call.arguments) : [];
-        [result, decision] = problems.length ? [{ error: problems.join("; ") }, "blocked"] : [{ accepted: true }, "executed"];
+        [result, decision] = problems.length
+          ? [{ error: problems.join("; ") }, "blocked"]
+          : [{ accepted: true }, "executed"];
         if (!problems.length && final === null) final = call.arguments;
       } else {
         [result, decision] = await execute(call.name, call.arguments);
       }
-      console.info(`step ${step}: ${call.name}(${JSON.stringify(call.arguments)}) -> ${JSON.stringify(result)} [${decision}]`);
+      console.info(
+        `step ${step}: ${call.name}(${JSON.stringify(call.arguments)}) -> ${JSON.stringify(result)} [${decision}]`,
+      );
       calls.push({ name: call.name, arguments: call.arguments, result, decision });
       messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(result) });
     }

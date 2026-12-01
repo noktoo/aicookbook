@@ -2,24 +2,34 @@
 
 from __future__ import annotations
 
+import contextlib
+
 from anthropic import Anthropic
+from test_providers import SCHEMA, fake_api
 
 from cookbook.llm import AnthropicClient, OllamaClient
 from cookbook.telemetry import LlmCall, UsageMeter, add_listener, cost_usd, load_pricing, remove_listener
-
-from test_providers import SCHEMA, fake_api
 
 
 def test_anthropic_call_reports_usage() -> None:
     meter = UsageMeter()
     add_listener(meter)
     try:
-        with fake_api({
-            "id": "msg_1", "type": "message", "role": "assistant", "model": "claude-sonnet-5-5",
-            "content": [{"type": "text", "text": '{"ok": true}'}], "stop_reason": "end_turn", "stop_sequence": None,
-            "usage": {"input_tokens": 1200, "output_tokens": 300},
-        }) as (url, _):
-            AnthropicClient(client=Anthropic(api_key="test", base_url=url, max_retries=0)).complete_json("s", "u", "probe", SCHEMA)
+        with fake_api(
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-sonnet-5-5",
+                "content": [{"type": "text", "text": '{"ok": true}'}],
+                "stop_reason": "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 1200, "output_tokens": 300},
+            }
+        ) as (url, _):
+            AnthropicClient(client=Anthropic(api_key="test", base_url=url, max_retries=0)).complete_json(
+                "s", "u", "probe", SCHEMA
+            )
     finally:
         remove_listener(meter)
     (call,) = meter.calls
@@ -34,10 +44,8 @@ def test_failed_call_is_recorded_with_error() -> None:
     meter = UsageMeter()
     add_listener(meter)
     try:
-        try:
+        with contextlib.suppress(Exception):
             OllamaClient(host="http://127.0.0.1:9").complete_json("s", "u", "probe", SCHEMA)
-        except Exception:  # noqa: BLE001
-            pass
     finally:
         remove_listener(meter)
     assert meter.calls[0].error == "unreachable"

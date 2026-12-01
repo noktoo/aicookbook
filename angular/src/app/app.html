@@ -17,8 +17,13 @@
   @if (selected(); as recipe) {
     <section class="panel">
       <label for="input">Input (JSON)</label>
-      <textarea id="input" rows="8" spellcheck="false"
-                [value]="inputText()" (input)="inputText.set($any($event.target).value)"></textarea>
+      <textarea
+        id="input"
+        rows="8"
+        spellcheck="false"
+        [value]="inputText()"
+        (input)="inputText.set($any($event.target).value)"
+      ></textarea>
       <div class="actions">
         <button type="button" class="primary" [disabled]="running()" (click)="run()">
           {{ running() ? 'Running…' : 'Run ' + recipe.id }}
@@ -40,7 +45,12 @@
   @if (streamed() !== null && result() === null) {
     <section class="panel" aria-live="polite">
       <h2>Answer</h2>
-      <p class="streamed">{{ streamed() }}@if (running()) {<span class="cursor">▍</span>}</p>
+      <p class="streamed">
+        {{ streamed() }}
+        @if (running()) {
+          <span class="cursor">▍</span>
+        }
+      </p>
     </section>
   }
 

@@ -24,8 +24,13 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
             errors.append(error.code)
             if not error.retryable or attempt == config["max_attempts"]:
                 logger.warning("giving up after %d attempt(s): %s", attempt, error.code)
-                return {"status": "fallback", "attempts": attempt, "message": config["fallback_message"],
-                        "data": None, "errors": errors}
+                return {
+                    "status": "fallback",
+                    "attempts": attempt,
+                    "message": config["fallback_message"],
+                    "data": None,
+                    "errors": errors,
+                }
             delay = config["backoff_ms"] * 2 ** (attempt - 1) / 1000
             logger.info("retryable error %s, retrying in %.2fs", error.code, delay)
             time.sleep(delay)

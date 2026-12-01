@@ -2,9 +2,12 @@ package cookbook;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.List;
 
-/** Provider-neutral chat types used by {@link LlmClient#chat}. Field names map to snake_case JSON. */
+/**
+ * Provider-neutral chat types used by {@link LlmClient#chat}. Field names map to snake_case JSON.
+ */
 public final class Chat {
     private Chat() {}
 

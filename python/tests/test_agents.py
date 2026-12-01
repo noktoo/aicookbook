@@ -23,8 +23,9 @@ def test_subagent_sees_only_its_task() -> None:
 
 def test_tool_budget_is_shared_and_enforced() -> None:
     case = next(c for c in Recipe("agents/harness").cases() if c["id"] == "invented-refund-id-is-rejected")
-    chat = [{"text": None, "tool_calls": [
-        {"id": f"c{i}", "name": "list_files", "arguments": {"pattern": None}} for i in range(25)]}]
+    chat = [
+        {"text": None, "tool_calls": [{"id": f"c{i}", "name": "list_files", "arguments": {"pattern": None}} for i in range(25)]}
+    ]
     result = WORKFLOWS["agent-harness"](MockClient({"chat": chat + case["mock"]["chat"][-1:]}), case["input"])
     decisions = [c["decision"] for c in result["tool_calls"]]
     assert decisions[:20] == ["executed"] * 20 and decisions[20:25] == ["blocked"] * 5

@@ -1,10 +1,12 @@
 package cookbook.evals;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import cookbook.LlmClient;
 import cookbook.Recipe;
 import cookbook.TextTools;
 import cookbook.knowledge.HybridRetrieval;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -22,13 +24,19 @@ public final class RetrievalQuality {
     private RetrievalQuality() {}
 
     public record Input(Boolean rerank, Integer limit) {}
+
     public record Metrics(double recall, double mrr, double ndcg) {}
+
     public record QueryScore(String id, String kind, Map<String, Double> ndcg) {}
-    public record Result(int queries, int k, Map<String, Metrics> stages, List<QueryScore> perQuery) {}
+
+    public record Result(
+            int queries, int k, Map<String, Metrics> stages, List<QueryScore> perQuery) {}
+
     record Config(String targetRecipe, int k, List<String> stages) {}
 
     public static double recall(List<String> ranking, Set<String> relevant, int k) {
-        return ranking.stream().limit(k).filter(relevant::contains).count() / (double) relevant.size();
+        return ranking.stream().limit(k).filter(relevant::contains).count()
+                / (double) relevant.size();
     }
 
     public static double mrr(List<String> ranking, Set<String> relevant, int k) {
@@ -49,7 +57,8 @@ public final class RetrievalQuality {
             if (relevant.contains(ranking.get(i))) dcg += 1.0 / log2(i + 2);
         }
         double ideal = 0;
-        for (int position = 1; position <= Math.min(relevant.size(), k); position++) ideal += 1.0 / log2(position + 1);
+        for (int position = 1; position <= Math.min(relevant.size(), k); position++)
+            ideal += 1.0 / log2(position + 1);
         return dcg / ideal;
     }
 
@@ -69,10 +78,13 @@ public final class RetrievalQuality {
         boolean rerank = input.rerank() == null || input.rerank();
         List<JsonNode> queries = new ArrayList<>();
         RECIPE.readAsset("golden-set.json").path("queries").forEach(queries::add);
-        if (input.limit() != null && input.limit() > 0) queries = queries.subList(0, Math.min(input.limit(), queries.size()));
-        List<String> stages = config.stages().stream().filter(s -> rerank || !s.equals("reranked")).toList();
+        if (input.limit() != null && input.limit() > 0)
+            queries = queries.subList(0, Math.min(input.limit(), queries.size()));
+        List<String> stages =
+                config.stages().stream().filter(s -> rerank || !s.equals("reranked")).toList();
 
-        HybridRetrieval.Index index = new HybridRetrieval.Index(llm); // embeds the corpus once for all queries
+        HybridRetrieval.Index index =
+                new HybridRetrieval.Index(llm); // embeds the corpus once for all queries
         Map<String, double[]> totals = new LinkedHashMap<>();
         stages.forEach(s -> totals.put(s, new double[3]));
         List<QueryScore> perQuery = new ArrayList<>();
@@ -94,8 +106,14 @@ public final class RetrievalQuality {
 
         int n = queries.size();
         Map<String, Metrics> summary = new LinkedHashMap<>();
-        totals.forEach((s, t) -> summary.put(s, new Metrics(
-                n > 0 ? TextTools.round4(t[0] / n) : 0, n > 0 ? TextTools.round4(t[1] / n) : 0, n > 0 ? TextTools.round4(t[2] / n) : 0)));
+        totals.forEach(
+                (s, t) ->
+                        summary.put(
+                                s,
+                                new Metrics(
+                                        n > 0 ? TextTools.round4(t[0] / n) : 0,
+                                        n > 0 ? TextTools.round4(t[1] / n) : 0,
+                                        n > 0 ? TextTools.round4(t[2] / n) : 0)));
         return new Result(n, k, summary, perQuery);
     }
 }

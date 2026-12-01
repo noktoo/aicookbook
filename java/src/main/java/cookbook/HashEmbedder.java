@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Deterministic, offline embeddings: feature hashing of tokens. Not semantic; for tests and offline demos.
- * Each token is hashed with FNV-1a 32; index = h % dim, sign = -1 if bit 16 of h is set, else +1. L2-normalised.
+ * Deterministic, offline embeddings: feature hashing of tokens. Not semantic; for tests and offline
+ * demos. Each token is hashed with FNV-1a 32; index = h % dim, sign = -1 if bit 16 of h is set,
+ * else +1. L2-normalised.
  */
 public final class HashEmbedder implements LlmClient.Embedder {
     private final int dim;

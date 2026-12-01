@@ -58,7 +58,9 @@ export async function run(llm: LlmClient, input: { question: string }): Promise<
   try {
     const listed = (await client.listTools()).tools;
     const tools: ToolDefinition[] = listed.map((t) => ({
-      name: t.name, description: t.description ?? "", input_schema: strictSchema(t.inputSchema as Json),
+      name: t.name,
+      description: t.description ?? "",
+      input_schema: strictSchema(t.inputSchema as Json),
     }));
     const known = new Set(tools.map((t) => t.name));
     const system = recipe.prompt("system");

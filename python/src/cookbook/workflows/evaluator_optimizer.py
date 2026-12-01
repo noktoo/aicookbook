@@ -28,8 +28,7 @@ def _format_attempts(history: list[dict[str, Any]]) -> str:
     if not history:
         return "None yet."
     return "\n\n".join(
-        f"Attempt {i}:\n{h['draft']['content']}\nFeedback: {h['evaluation']['feedback']}"
-        for i, h in enumerate(history, start=1)
+        f"Attempt {i}:\n{h['draft']['content']}\nFeedback: {h['evaluation']['feedback']}" for i, h in enumerate(history, start=1)
     )
 
 
@@ -43,7 +42,8 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
         draft = llm.complete_json(
             recipe.prompt("generator.system"),
             recipe.prompt("generator.user", task=task, criteria=criteria, previous_attempts=_format_attempts(history)),
-            "draft", recipe.schema("draft"),
+            "draft",
+            recipe.schema("draft"),
         )
 
         # Cheap rule checks first; the LLM evaluator only judges what code cannot
@@ -53,7 +53,8 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
             evaluation = llm.complete_json(
                 recipe.prompt("evaluator.system"),
                 recipe.prompt("evaluator.user", task=task, criteria=criteria, draft=draft["content"]),
-                "evaluation", recipe.schema("evaluation"),
+                "evaluation",
+                recipe.schema("evaluation"),
             )
             evaluated_by = "llm"
 

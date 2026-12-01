@@ -20,21 +20,21 @@ public static class Routing
         switch (route.RequestType)
         {
             case "new_event":
-            {
-                var details = await llm.AskAsync<EventDetails>(Recipe, Recipe.Prompt("new_event.system", today),
-                    route.Description, "new_event_details", ct);
-                return new RoutingResult("handled", route, details, new CalendarResponse(true,
-                    $"Created new event '{details.Name}' for {details.Date} with {string.Join(", ", details.Participants)}",
-                    $"calendar://new?event={Uri.EscapeDataString(details.Name)}"));
-            }
+                {
+                    var details = await llm.AskAsync<EventDetails>(Recipe, Recipe.Prompt("new_event.system", today),
+                        route.Description, "new_event_details", ct);
+                    return new RoutingResult("handled", route, details, new CalendarResponse(true,
+                        $"Created new event '{details.Name}' for {details.Date} with {string.Join(", ", details.Participants)}",
+                        $"calendar://new?event={Uri.EscapeDataString(details.Name)}"));
+                }
             case "modify_event":
-            {
-                var details = await llm.AskAsync<ModifyEventDetails>(Recipe, Recipe.Prompt("modify_event.system", today),
-                    route.Description, "modify_event_details", ct);
-                return new RoutingResult("handled", route, details, new CalendarResponse(true,
-                    $"Modified event '{details.EventIdentifier}' with the requested changes",
-                    $"calendar://modify?event={Uri.EscapeDataString(details.EventIdentifier)}"));
-            }
+                {
+                    var details = await llm.AskAsync<ModifyEventDetails>(Recipe, Recipe.Prompt("modify_event.system", today),
+                        route.Description, "modify_event_details", ct);
+                    return new RoutingResult("handled", route, details, new CalendarResponse(true,
+                        $"Modified event '{details.EventIdentifier}' with the requested changes",
+                        $"calendar://modify?event={Uri.EscapeDataString(details.EventIdentifier)}"));
+                }
             default:
                 Console.Error.WriteLine($"unsupported request type: {route.RequestType}");
                 return new RoutingResult("unsupported", route, null, null);

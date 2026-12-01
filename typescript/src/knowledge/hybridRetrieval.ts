@@ -29,7 +29,10 @@ const chunkText = (c: Chunk) => `${c.title}\n${c.body}`;
 const ordinal = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export const slugify = (heading: string): string =>
-  heading.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "section";
+  heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "section";
 
 /** Structure-aware chunking: one chunk per heading section; the title is the heading path (contextual header). */
 export function chunkMarkdown(file: string, content: string): Chunk[] {
@@ -82,7 +85,11 @@ export class Bm25 {
   private readonly avgdl: number;
   private readonly idf = new Map<string, number>();
 
-  constructor(docs: string[][], private readonly k1: number, private readonly b: number) {
+  constructor(
+    docs: string[][],
+    private readonly k1: number,
+    private readonly b: number,
+  ) {
     this.tf = docs.map(counts);
     this.lengths = docs.map((d) => d.length);
     this.avgdl = docs.length ? this.lengths.reduce((a, x) => a + x, 0) / docs.length : 0;
@@ -163,7 +170,11 @@ export class HybridIndex {
     this.byId = new Map(chunks.map((c) => [c.id, c]));
     this.ids = chunks.map((c) => c.id);
     this.stopwords = new Set(this.config.stopwords);
-    this.bm25 = new Bm25(chunks.map((c) => this.terms(chunkText(c))), this.config.bm25.k1, this.config.bm25.b);
+    this.bm25 = new Bm25(
+      chunks.map((c) => this.terms(chunkText(c))),
+      this.config.bm25.k1,
+      this.config.bm25.b,
+    );
   }
 
   static async build(llm: LlmClient, chunks: Chunk[] = loadChunks()): Promise<HybridIndex> {
@@ -178,7 +189,10 @@ export class HybridIndex {
     const c = this.config;
     const bm25 = rank(this.ids, this.bm25.scores(this.terms(query)), true).slice(0, c.candidate_k);
     const [queryVector] = await this.llm.embed([query]);
-    const dense = rank(this.ids, this.vectors.map((v) => cosine(queryVector!, v))).slice(0, c.candidate_k);
+    const dense = rank(
+      this.ids,
+      this.vectors.map((v) => cosine(queryVector!, v)),
+    ).slice(0, c.candidate_k);
     const hybrid = rrf([bm25, dense], c.rrf_k);
     const reranked = rerank ? await this.rerank(query, hybrid.slice(0, c.rerank_candidates)) : null;
     return { bm25, dense, hybrid, reranked };
@@ -221,7 +235,9 @@ export async function run(llm: LlmClient, input: { query: string; rerank?: boole
   const rankings = await index.rankings(input.query, rerank);
   const topK = index.config.top_k;
   const final = (rerank ? rankings.reranked : rankings.hybrid) ?? [];
-  console.info(`hybrid retrieval: ${JSON.stringify({ hybrid: rankings.hybrid.slice(0, 3), reranked: rankings.reranked?.slice(0, 3) })}`);
+  console.info(
+    `hybrid retrieval: ${JSON.stringify({ hybrid: rankings.hybrid.slice(0, 3), reranked: rankings.reranked?.slice(0, 3) })}`,
+  );
   return {
     query: input.query,
     rankings: {
@@ -236,4 +252,3 @@ export async function run(llm: LlmClient, input: { query: string; rerank?: boole
     }),
   };
 }
-

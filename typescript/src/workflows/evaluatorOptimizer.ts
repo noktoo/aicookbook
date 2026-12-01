@@ -5,10 +5,25 @@ import { ask } from "./structured.js";
 
 const recipe = new Recipe("workflows/05-evaluator-optimizer");
 
-export interface EvaluatorOptimizerInput { task: string; criteria: string[]; max_words?: number | null }
-export interface Draft { content: string; notes: string }
-export interface Evaluation { status: "PASS" | "NEEDS_IMPROVEMENT"; feedback: string; issues: string[] }
-export interface Attempt { draft: Draft; evaluated_by: "rule" | "llm"; evaluation: Evaluation }
+export interface EvaluatorOptimizerInput {
+  task: string;
+  criteria: string[];
+  max_words?: number | null;
+}
+export interface Draft {
+  content: string;
+  notes: string;
+}
+export interface Evaluation {
+  status: "PASS" | "NEEDS_IMPROVEMENT";
+  feedback: string;
+  issues: string[];
+}
+export interface Attempt {
+  draft: Draft;
+  evaluated_by: "rule" | "llm";
+  evaluation: Evaluation;
+}
 export interface EvaluatorOptimizerResult {
   status: "accepted" | "max_iterations_reached";
   iterations: number;
@@ -42,23 +57,39 @@ export async function run(llm: LlmClient, input: EvaluatorOptimizerInput): Promi
 
   for (let iteration = 1; iteration <= maxIterations; iteration++) {
     // Generate, with all earlier attempts and their feedback
-    const draft = await ask<Draft>(llm, recipe, recipe.prompt("generator.system"),
-      recipe.prompt("generator.user", { task, criteria, previous_attempts: formatAttempts(history) }), "draft");
+    const draft = await ask<Draft>(
+      llm,
+      recipe,
+      recipe.prompt("generator.system"),
+      recipe.prompt("generator.user", { task, criteria, previous_attempts: formatAttempts(history) }),
+      "draft",
+    );
 
     // Cheap rule checks first; the LLM evaluator only judges what code cannot
     let evaluation = ruleCheck(draft.content, input.max_words);
     let evaluatedBy: Attempt["evaluated_by"] = "rule";
     if (!evaluation) {
-      evaluation = await ask<Evaluation>(llm, recipe, recipe.prompt("evaluator.system"),
-        recipe.prompt("evaluator.user", { task, criteria, draft: draft.content }), "evaluation");
+      evaluation = await ask<Evaluation>(
+        llm,
+        recipe,
+        recipe.prompt("evaluator.system"),
+        recipe.prompt("evaluator.user", { task, criteria, draft: draft.content }),
+        "evaluation",
+      );
       evaluatedBy = "llm";
     }
 
     history.push({ draft, evaluated_by: evaluatedBy, evaluation });
     console.info(`iteration ${iteration}: ${evaluation.status} (${evaluatedBy})`);
-    if (evaluation.status === "PASS") return { status: "accepted", iterations: iteration, final: draft.content, history };
+    if (evaluation.status === "PASS")
+      return { status: "accepted", iterations: iteration, final: draft.content, history };
   }
 
   console.warn("max iterations reached without PASS");
-  return { status: "max_iterations_reached", iterations: history.length, final: history.at(-1)!.draft.content, history };
+  return {
+    status: "max_iterations_reached",
+    iterations: history.length,
+    final: history.at(-1)!.draft.content,
+    history,
+  };
 }

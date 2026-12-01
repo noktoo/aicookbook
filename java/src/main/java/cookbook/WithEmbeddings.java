@@ -1,6 +1,7 @@
 package cookbook;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -22,7 +23,8 @@ public final class WithEmbeddings implements LlmClient {
     }
 
     @Override
-    public Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
+    public Chat.Turn chat(
+            String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
         return llm.chat(system, messages, tools);
     }
 

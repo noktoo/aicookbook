@@ -2,11 +2,15 @@ package cookbook;
 
 import java.util.Set;
 
-/** The provider failed or did not return a usable answer. {@link #retryable()} marks transient errors. */
+/**
+ * The provider failed or did not return a usable answer. {@link #retryable()} marks transient
+ * errors.
+ */
 public class LlmException extends RuntimeException {
     private static final long serialVersionUID = 1L;
 
-    public static final Set<String> RETRYABLE_CODES = Set.of("overloaded", "rate_limited", "timeout");
+    public static final Set<String> RETRYABLE_CODES =
+            Set.of("overloaded", "rate_limited", "timeout");
 
     private final String code;
     private final boolean retryable;

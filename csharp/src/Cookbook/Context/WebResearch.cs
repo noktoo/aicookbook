@@ -183,7 +183,9 @@ public sealed class Research
         {
             ["sections"] = new JsonArray(top.Select(id => (JsonNode)new JsonObject
             {
-                ["id"] = id, ["title"] = _byId[id].Title, ["text"] = _byId[id].Body,
+                ["id"] = id,
+                ["title"] = _byId[id].Title,
+                ["text"] = _byId[id].Body,
             }).ToArray()),
         };
     }
@@ -204,7 +206,9 @@ public sealed class Research
         {
             ["results"] = new JsonArray(allowed.Select(r => (JsonNode)new JsonObject
             {
-                ["title"] = r.Title, ["url"] = r.Url, ["snippet"] = r.Snippet,
+                ["title"] = r.Title,
+                ["url"] = r.Url,
+                ["snippet"] = r.Snippet,
             }).ToArray()),
             ["filtered"] = results.Count - allowed.Count,
         };
@@ -233,7 +237,10 @@ public sealed class Research
         Fetched[url] = shown;
         return new JsonObject
         {
-            ["url"] = url, ["title"] = WebText.PageTitle(html), ["text"] = shown, ["truncated"] = text.Length > limit,
+            ["url"] = url,
+            ["title"] = WebText.PageTitle(html),
+            ["text"] = shown,
+            ["truncated"] = text.Length > limit,
         };
     }
 

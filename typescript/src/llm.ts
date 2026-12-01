@@ -7,13 +7,24 @@ import type { Json } from "./assets.js";
 import { observe, observeStream, type Usage } from "./telemetry.js";
 import { fnv1a32, tokenize } from "./text.js";
 
-export interface ToolCall { id: string; name: string; arguments: Json }
+export interface ToolCall {
+  id: string;
+  name: string;
+  arguments: Json;
+}
 export type Message =
   | { role: "user" | "assistant"; content: string }
   | { role: "assistant"; content: string | null; tool_calls: ToolCall[] }
   | { role: "tool"; tool_call_id: string; content: string };
-export interface Turn { text: string | null; tool_calls: ToolCall[] }
-export interface ToolDefinition { name: string; description: string; input_schema: Json }
+export interface Turn {
+  text: string | null;
+  tool_calls: ToolCall[];
+}
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  input_schema: Json;
+}
 
 export interface LlmClient {
   completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json>;
@@ -31,7 +42,11 @@ export const RETRYABLE_CODES = new Set(["overloaded", "rate_limited", "timeout"]
 
 /** The provider failed or did not return a usable answer. `retryable` marks transient errors. */
 export class LlmError extends Error {
-  constructor(message: string, readonly code = "llm_error", readonly retryable = false) {
+  constructor(
+    message: string,
+    readonly code = "llm_error",
+    readonly retryable = false,
+  ) {
     super(message);
   }
 }
@@ -54,7 +69,10 @@ export class AnthropicClient implements LlmClient {
 
   /** Anthropic has no embeddings API; the factory pairs it with another embedder. */
   async embed(): Promise<number[][]> {
-    throw new LlmError("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash", "embeddings_unsupported");
+    throw new LlmError(
+      "Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
+      "embeddings_unsupported",
+    );
   }
 
   async completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
@@ -87,7 +105,13 @@ export class AnthropicClient implements LlmClient {
         system,
         messages: toAnthropic(messages),
         ...(tools?.length
-          ? { tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.input_schema as Anthropic.Tool.InputSchema })) }
+          ? {
+              tools: tools.map((t) => ({
+                name: t.name,
+                description: t.description,
+                input_schema: t.input_schema as Anthropic.Tool.InputSchema,
+              })),
+            }
           : {}),
       });
       usage.set(r.usage.input_tokens, r.usage.output_tokens);
@@ -125,7 +149,11 @@ function toAnthropic(messages: Message[]): Anthropic.MessageParam[] {
   const out: Anthropic.MessageParam[] = [];
   for (const m of messages) {
     if (m.role === "tool") {
-      const block: Anthropic.ToolResultBlockParam = { type: "tool_result", tool_use_id: m.tool_call_id, content: m.content };
+      const block: Anthropic.ToolResultBlockParam = {
+        type: "tool_result",
+        tool_use_id: m.tool_call_id,
+        content: m.content,
+      };
       const last = out.at(-1);
       if (last?.role === "user" && Array.isArray(last.content)) last.content.push(block);
       else out.push({ role: "user", content: [block] });
@@ -188,7 +216,11 @@ export class OpenAIClient implements LlmClient {
         ...(tools?.length
           ? {
               tools: tools.map((t) => ({
-                type: "function" as const, name: t.name, description: t.description, parameters: t.input_schema, strict: true,
+                type: "function" as const,
+                name: t.name,
+                description: t.description,
+                parameters: t.input_schema,
+                strict: true,
               })),
             }
           : {}),
@@ -209,10 +241,16 @@ export class OpenAIClient implements LlmClient {
     console.info(`openai ${this.model} -> stream (${messages.length} messages)`);
     const { client, model } = this;
     return observeStream("openai", model, async function* (usage) {
-      const stream = await client.responses.create({ model, instructions: system, input: toOpenAI(messages), stream: true });
+      const stream = await client.responses.create({
+        model,
+        instructions: system,
+        input: toOpenAI(messages),
+        stream: true,
+      });
       for await (const event of stream) {
         if (event.type === "response.output_text.delta") yield event.delta;
-        else if (event.type === "response.completed") usage.set(event.response.usage?.input_tokens, event.response.usage?.output_tokens);
+        else if (event.type === "response.completed")
+          usage.set(event.response.usage?.input_tokens, event.response.usage?.output_tokens);
       }
     });
   }
@@ -260,7 +298,10 @@ export class OllamaClient implements LlmClient {
       this.post(
         {
           model: this.model,
-          messages: [{ role: "system", content: system }, { role: "user", content: user }],
+          messages: [
+            { role: "system", content: system },
+            { role: "user", content: user },
+          ],
           format: schema,
           stream: false,
         },
@@ -304,7 +345,11 @@ export class OllamaClient implements LlmClient {
 
   streamText(system: string, messages: Message[]): AsyncIterable<string> {
     console.info(`ollama ${this.model} -> stream (${messages.length} messages)`);
-    const body: Json = { model: this.model, messages: [{ role: "system", content: system }, ...toOllama(messages)], stream: true };
+    const body: Json = {
+      model: this.model,
+      messages: [{ role: "system", content: system }, ...toOllama(messages)],
+      stream: true,
+    };
     if (this.think !== undefined) body.think = this.think;
     const open = () => this.open("/api/chat", body, "stream");
     return observeStream("ollama", this.model, async function* (usage) {
@@ -314,8 +359,13 @@ export class OllamaClient implements LlmClient {
       let buffer = "";
       const handle = function* (line: string): Generator<string> {
         if (!line.trim()) return;
-        const chunk = JSON.parse(line) as { error?: string; done?: boolean; message?: { content?: string };
-          prompt_eval_count?: number; eval_count?: number };
+        const chunk = JSON.parse(line) as {
+          error?: string;
+          done?: boolean;
+          message?: { content?: string };
+          prompt_eval_count?: number;
+          eval_count?: number;
+        };
         if (chunk.error) throw new LlmError(`Ollama: ${chunk.error}`, "stream_error");
         if (chunk.message?.content) yield chunk.message.content;
         if (chunk.done) usage.set(chunk.prompt_eval_count, chunk.eval_count);
@@ -382,7 +432,11 @@ export class OllamaClient implements LlmClient {
       throw new LlmError(`Ollama not reachable at ${this.host} (is \`ollama serve\` running?)`, "unreachable");
     }
     if (!response.ok) {
-      throw ollamaHttpError(response.status, await response.text(), path === "/api/embed" ? this.embeddingModel : this.model);
+      throw ollamaHttpError(
+        response.status,
+        await response.text(),
+        path === "/api/embed" ? this.embeddingModel : this.model,
+      );
     }
     return response;
   }
@@ -442,7 +496,7 @@ export class HashEmbedder implements Embedder {
 
   async embed(texts: string[]): Promise<number[][]> {
     return texts.map((text) => {
-      const v = new Array<number>(this.dim).fill(0);
+      const v = Array.from({ length: this.dim }, () => 0);
       for (const token of tokenize(text)) {
         const h = fnv1a32(token);
         v[h % this.dim]! += (h >>> 16) & 1 ? -1 : 1;
@@ -457,7 +511,10 @@ export class HashEmbedder implements Embedder {
 export class WithEmbeddings implements LlmClient {
   private embedder?: Embedder;
 
-  constructor(private readonly llm: LlmClient, private readonly makeEmbedder: () => Embedder) {}
+  constructor(
+    private readonly llm: LlmClient,
+    private readonly makeEmbedder: () => Embedder,
+  ) {}
 
   completeJson(system: string, user: string, schemaName: string, schema: Json): Promise<Json> {
     return this.llm.completeJson(system, user, schemaName, schema);
@@ -509,13 +566,23 @@ export class MockClient implements LlmClient {
   }
 
   async chat(system: string, messages: Message[]): Promise<Turn> {
-    this.calls.push({ schemaName: "chat", system, user: JSON.stringify(messages), messages: structuredClone(messages) });
+    this.calls.push({
+      schemaName: "chat",
+      system,
+      user: JSON.stringify(messages),
+      messages: structuredClone(messages),
+    });
     return this.next<Turn>("chat");
   }
 
   /** Replays mock.stream: one array of text chunks per call. */
   async *streamText(system: string, messages: Message[]): AsyncIterable<string> {
-    this.calls.push({ schemaName: "stream", system, user: JSON.stringify(messages), messages: structuredClone(messages) });
+    this.calls.push({
+      schemaName: "stream",
+      system,
+      user: JSON.stringify(messages),
+      messages: structuredClone(messages),
+    });
     yield* this.next<string[]>("stream");
   }
 
