@@ -31,6 +31,7 @@ public static class Registry
             ["kb-agentic-rag"] = Wrap<Knowledge.AgenticRagInput, Knowledge.AgenticRagResult>(Knowledge.AgenticRag.RunAsync),
             ["kb-hybrid-retrieval"] = Wrap<Knowledge.HybridInput, Knowledge.HybridResult>(Knowledge.HybridRetrieval.RunAsync),
             ["eval-retrieval-quality"] = Wrap<Evals.RetrievalQualityInput, Evals.RetrievalQualityResult>(Evals.RetrievalQuality.RunAsync),
+            ["eval-agent-trajectory"] = Wrap<Evals.TrajectoryInput, Evals.TrajectoryResult>(Evals.AgentTrajectory.RunAsync),
             ["agent-harness"] = Wrap<Agents.AgentTaskInput, Agents.HarnessResult>(Agents.Harness.RunAsync),
             ["agent-multi-agent"] = Wrap<Agents.AgentTaskInput, Agents.MultiAgentResult>(Agents.MultiAgent.RunAsync),
             ["ctx-web-research"] = Wrap<Context.WebResearchInput, Context.WebResearchResult>(Context.WebResearch.RunAsync),

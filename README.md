@@ -66,6 +66,7 @@ angular/                      UI client for the HTTP contract (no API keys in th
 |------|----------|:------:|:--:|:--:|:----:|
 | [Routing accuracy](recipes/evals/routing-accuracy) | router of 02 against a golden set (accuracy, precision/recall per label) | ✅ | ✅ | ✅ | ✅ |
 | [Retrieval quality](recipes/evals/retrieval-quality) | every stage of hybrid retrieval (Recall@10, MRR@10, NDCG@10) | ✅ | ✅ | ✅ | ✅ |
+| [Agent trajectory](recipes/evals/agent-trajectory) | how the agent harness got there: tool order, forbidden tools, budget, outcome per scenario | ✅ | ✅ | ✅ | ✅ |
 
 | Knowledge | Shows | Python | TS | C# | Java |
 |-----------|-------|:------:|:--:|:--:|:----:|

@@ -1,6 +1,7 @@
 // Registry: recipe id -> run(llm, input)
 import type { Json } from "../assets.js";
 import type { LlmClient } from "../llm.js";
+import * as agentTrajectory from "../evals/agentTrajectory.js";
 import * as retrievalQuality from "../evals/retrievalQuality.js";
 import * as agentHarness from "../agents/harness.js";
 import * as multiAgent from "../agents/multiAgent.js";
@@ -45,6 +46,7 @@ export const WORKFLOWS: Record<string, Workflow> = {
   "kb-agentic-rag": agenticRag.run,
   "kb-hybrid-retrieval": hybridRetrieval.run,
   "eval-retrieval-quality": retrievalQuality.run,
+  "eval-agent-trajectory": agentTrajectory.run,
   "agent-harness": agentHarness.run,
   "agent-multi-agent": multiAgent.run,
   "ctx-web-research": webResearch.run,

@@ -89,6 +89,11 @@ public final class Registry {
                         cookbook.evals.RetrievalQuality.Input.class,
                         cookbook.evals.RetrievalQuality::run));
         workflows.put(
+                "eval-agent-trajectory",
+                wrap(
+                        cookbook.evals.AgentTrajectory.Input.class,
+                        cookbook.evals.AgentTrajectory::run));
+        workflows.put(
                 "agent-harness",
                 wrap(cookbook.agents.Harness.Input.class, cookbook.agents.Harness::run));
         workflows.put(

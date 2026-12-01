@@ -3,7 +3,7 @@
 from cookbook.agents import harness, multi_agent
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, streaming, tools, validation
 from cookbook.context import untrusted_content, web_research
-from cookbook.evals import retrieval_quality, routing_accuracy
+from cookbook.evals import agent_trajectory, retrieval_quality, routing_accuracy
 from cookbook.knowledge import agentic_rag, hybrid_retrieval
 from cookbook.mcp import agent as mcp_agent
 from cookbook.workflows import evaluator_optimizer, orchestrator_workers, parallelization, prompt_chaining, routing
@@ -27,6 +27,7 @@ WORKFLOWS = {
     "kb-agentic-rag": agentic_rag.run,
     "kb-hybrid-retrieval": hybrid_retrieval.run,
     "eval-retrieval-quality": retrieval_quality.run,
+    "eval-agent-trajectory": agent_trajectory.run,
     "agent-harness": harness.run,
     "agent-multi-agent": multi_agent.run,
     "ctx-web-research": web_research.run,
