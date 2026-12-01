@@ -12,6 +12,7 @@ dependencies = [
 
 [project.scripts]
 cookbook = "cookbook.cli:main"
+cookbook-server = "cookbook.server:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.14", "mypy>=1.18"]

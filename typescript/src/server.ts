@@ -3,22 +3,28 @@
 //   POST /api/recipes/{id}/run   body: input JSON
 //   POST /api/recipes/{id}/stream body: input JSON -> text/event-stream: "delta" {text}*, then "done" {result} or "error" {error}
 // API keys stay on the server; the browser never talks to an LLM provider directly.
+// LLM_PROVIDER=mock is a demo mode without keys: every recipe replays the mock of its first fixture.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Recipe, type Json } from "./assets.js";
-import { createClient, LlmError, type LlmClient } from "./llm.js";
+import { createClient, LlmError, MockClient, type LlmClient } from "./llm.js";
 import { STREAMS, WORKFLOWS, recipePath, runWorkflow } from "./workflows/index.js";
 
 const MAX_BODY_BYTES = 64 * 1024;
+
+export const demoMode = () => (process.env.LLM_PROVIDER ?? "").toLowerCase() === "mock";
+
+/** Demo mode: the recipe's first fixture, replayed. */
+export const demoClient = (id: string): LlmClient => new MockClient(new Recipe(recipePath(id)).cases()[0]!.mock);
 
 export function listRecipes(): Json[] {
   return Object.keys(WORKFLOWS).map((id) => {
     const recipe = new Recipe(recipePath(id));
     const heading = readFileSync(join(recipe.root, "README.md"), "utf-8").split("\n")[0] ?? id;
-    // Evals default to their golden set, so their example input is empty
     const { today: _today, ...example } = recipe.cases()[0]!.input;
-    const input_example = id.startsWith("eval-") ? {} : example;
+    // Evals default to their golden set; demo mode shows the fixture input its mock was recorded for
+    const input_example = demoMode() ? recipe.cases()[0]!.input : id.startsWith("eval-") ? {} : example;
     return { id, title: heading.replace(/^#\s*/, ""), input_example, streams: id in STREAMS };
   });
 }
@@ -72,7 +78,9 @@ async function readJson(req: IncomingMessage): Promise<Json> {
   return parsed as Json;
 }
 
-export function createApp(llmFactory: () => LlmClient = () => createClient()) {
+export function createApp(
+  llmFactory: (id: string) => LlmClient = (id) => (demoMode() ? demoClient(id) : createClient()),
+) {
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://localhost");
@@ -83,7 +91,7 @@ export function createApp(llmFactory: () => LlmClient = () => createClient()) {
         const id = match[1]!;
         if (!(id in WORKFLOWS)) return send(res, 404, { error: `unknown recipe ${id}` });
         const input = await readJson(req);
-        return send(res, 200, await runWorkflow(id, llmFactory(), input));
+        return send(res, 200, await runWorkflow(id, llmFactory(id), input));
       }
       const streamMatch = /^\/api\/recipes\/([\w-]+)\/stream$/.exec(url.pathname);
       if (req.method === "POST" && streamMatch) {
@@ -91,7 +99,7 @@ export function createApp(llmFactory: () => LlmClient = () => createClient()) {
         if (!stream) return send(res, 404, { error: `recipe ${streamMatch[1]} does not stream` });
         const input = await readJson(req);
         if (typeof input.prompt !== "string") return send(res, 400, { error: "prompt must be a string" });
-        return await sendStream(res, stream(llmFactory(), input as never));
+        return await sendStream(res, stream(llmFactory(streamMatch[1]!), input as never));
       }
       send(res, 404, { error: "not found" });
     } catch (error) {

@@ -102,6 +102,7 @@ public final class Registry {
                 wrap(
                         cookbook.context.UntrustedContent.Input.class,
                         cookbook.context.UntrustedContent::run));
-        WORKFLOWS = Map.copyOf(workflows);
+        WORKFLOWS =
+                java.util.Collections.unmodifiableMap(workflows); // keeps the registration order
     }
 }
