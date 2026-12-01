@@ -2,6 +2,12 @@
 
 Notable changes per release. Every change lands as a pull request with green CI in all languages; see the PR for details.
 
+Every PR adds a line under **Unreleased**. On release the section is renamed to the version and date, and its highlights go into the GitHub release notes.
+
+## Unreleased
+
+- Changelog: an Unreleased section that every PR updates
+
 ## 0.2.0 (2026-12-01)
 
 Recipes and patterns
