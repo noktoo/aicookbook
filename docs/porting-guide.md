@@ -107,3 +107,12 @@ Today the TypeScript server implements it (`typescript/src/server.ts`).
 - Text rules are shared and exact: `tokenize` (lowercase, split on `[^a-z0-9]+`), FNV-1a 32 over UTF-8, `round4` = `floor(x * 10000 + 0.5) / 10000`. Use them instead of the language's own helpers (`round` is half-even in Python and .NET).
 - Rankings sort by score descending and break ties by id with **ordinal** string comparison. Keep summation order as specified (BM25 terms in first-occurrence order, RRF over BM25 then dense) so floating-point results match.
 - `fixtures/chunks.json` pins the chunker; the eval fixture pins the metrics to 4 decimals. Both must pass unchanged in every language.
+
+## 9. Telemetry
+
+- Every provider call (`completeJson`, `chat`, `embed`) runs inside `observe(provider, model, operation, schemaName)`: `operation` is `chat` (also for `completeJson`) or `embeddings`; the client sets input and output tokens from the response (`usage.input_tokens/output_tokens` for Anthropic and the Responses API, `usage.prompt_tokens` for OpenAI embeddings, `prompt_eval_count`/`eval_count` for Ollama; output 0 for embeddings).
+- `observe` starts a span named `{operation} {model}` (kind CLIENT) with `gen_ai.provider.name` (`anthropic`, `openai`, `ollama`), `gen_ai.operation.name`, `gen_ai.request.model`, and on completion `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens`; on failure `error.type` (the `LlmError` code, else the exception type) and error status. Instrumentation uses only the OpenTelemetry **API** (`opentelemetry-api`, `@opentelemetry/api`, `io.opentelemetry:opentelemetry-api`, .NET `ActivitySource("polyglot-ai-cookbook")`), so it costs nothing until an application registers an SDK.
+- After every call, also on errors, listeners receive `LlmCall { provider, model, operation, schema_name, input_tokens, output_tokens, duration_ms, error }`. The mock client emits nothing.
+- Cost = (input tokens × `input_per_mtok` + output tokens × `output_per_mtok`) / 1,000,000 with prices from `recipes/pricing.json`, looked up as `provider/model`, then `provider/*`; unknown model or unknown input tokens → no cost (null), and a summary with any null row has a null total.
+- `UsageMeter.summary()` → `{ by_model: { "provider/model": { calls, errors, input_tokens, output_tokens, cost_usd } }, calls, cost_usd, prices_as_of }`. The CLIs print it to stderr as `{ "usage": … }`.
+

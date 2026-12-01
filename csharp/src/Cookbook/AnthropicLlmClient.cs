@@ -19,14 +19,19 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
         Console.Error.WriteLine($"anthropic {model} -> {schemaName}");
         var schemaProperties = schema.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone());
 
-        var response = await _client.Messages.Create(new MessageCreateParams
+        var response = await Telemetry.ObserveAsync("anthropic", model, "chat", schemaName, async usage =>
         {
-            Model = model,
-            MaxTokens = maxTokens,
-            System = system,
-            Messages = [new UserMessageParam { Content = user }],
-            OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = schemaProperties } },
-        }, cancellationToken);
+            var r = await _client.Messages.Create(new MessageCreateParams
+            {
+                Model = model,
+                MaxTokens = maxTokens,
+                System = system,
+                Messages = [new UserMessageParam { Content = user }],
+                OutputConfig = new OutputConfig { Format = new JsonOutputFormat { Schema = schemaProperties } },
+            }, cancellationToken);
+            usage.Set(r.Usage.InputTokens, r.Usage.OutputTokens);
+            return r;
+        });
 
         string? stopReason = response.StopReason; // raw API value, e.g. "end_turn"
         if (stopReason is "max_tokens" or "refusal") throw new LlmException($"{schemaName}: stop_reason={stopReason}", stopReason);
@@ -40,19 +45,24 @@ public sealed class AnthropicLlmClient(string model, AnthropicClient? client = n
         CancellationToken cancellationToken = default)
     {
         Console.Error.WriteLine($"anthropic {model} -> chat ({messages.Count} messages)");
-        var response = await _client.Messages.Create(new MessageCreateParams
+        var response = await Telemetry.ObserveAsync("anthropic", model, "chat", null, async usage =>
         {
-            Model = model,
-            MaxTokens = maxTokens,
-            System = system,
-            Messages = ToAnthropic(messages),
-            Tools = tools?.Select(t => (ToolUnion)Tool.FromRawUnchecked(new Dictionary<string, JsonElement>
+            var r = await _client.Messages.Create(new MessageCreateParams
             {
-                ["name"] = JsonSerializer.SerializeToElement(t.Name),
-                ["description"] = JsonSerializer.SerializeToElement(t.Description),
-                ["input_schema"] = t.InputSchema,
-            })).ToList(),
-        }, cancellationToken);
+                Model = model,
+                MaxTokens = maxTokens,
+                System = system,
+                Messages = ToAnthropic(messages),
+                Tools = tools?.Select(t => (ToolUnion)Tool.FromRawUnchecked(new Dictionary<string, JsonElement>
+                {
+                    ["name"] = JsonSerializer.SerializeToElement(t.Name),
+                    ["description"] = JsonSerializer.SerializeToElement(t.Description),
+                    ["input_schema"] = t.InputSchema,
+                })).ToList(),
+            }, cancellationToken);
+            usage.Set(r.Usage.InputTokens, r.Usage.OutputTokens);
+            return r;
+        });
 
         string? stopReason = response.StopReason;
         if (stopReason is "max_tokens" or "refusal") throw new LlmException($"chat: stop_reason={stopReason}", stopReason);

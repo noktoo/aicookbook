@@ -5,6 +5,7 @@
 //   npm run cookbook -- eval-routing-accuracy                 # runs the golden set
 import { Recipe, type Json } from "./assets.js";
 import { createClient } from "./llm.js";
+import { UsageMeter, addListener } from "./telemetry.js";
 import { WORKFLOWS, recipePath, runWorkflow } from "./workflows/index.js";
 
 const [id, rawInput] = process.argv.slice(2);
@@ -21,4 +22,8 @@ if (rawInput) {
   const { today: _today, ...example } = new Recipe(recipePath(id)).cases()[0]!.input; // live runs use the real date
   input = example;
 }
+const meter = new UsageMeter();
+addListener(meter.listener);
 console.log(JSON.stringify(await runWorkflow(id, createClient(), input), null, 2));
+// Usage and estimated cost on stderr, so stdout stays pure JSON
+console.error(JSON.stringify({ usage: meter.summary() }, null, 2));

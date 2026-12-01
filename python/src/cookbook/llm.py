@@ -25,6 +25,7 @@ import urllib.request
 from collections import deque
 from typing import Any, Callable, Protocol
 
+from cookbook.telemetry import observe
 from cookbook.text import fnv1a32, tokenize
 
 logger = logging.getLogger(__name__)
@@ -73,13 +74,15 @@ class AnthropicClient:
 
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("anthropic %s -> %s", self._model, schema_name)
-        response = self._client.messages.create(
-            model=self._model,
-            max_tokens=self._max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-            output_config={"format": {"type": "json_schema", "schema": schema}},
-        )
+        with observe("anthropic", self._model, "chat", schema_name) as usage:
+            response = self._client.messages.create(
+                model=self._model,
+                max_tokens=self._max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+                output_config={"format": {"type": "json_schema", "schema": schema}},
+            )
+            usage.set(response.usage.input_tokens, response.usage.output_tokens)
         if response.stop_reason in ("max_tokens", "refusal"):
             raise LlmError(f"{schema_name}: stop_reason={response.stop_reason}", code=response.stop_reason)
         text = next((block.text for block in response.content if block.type == "text"), None)
@@ -94,13 +97,15 @@ class AnthropicClient:
             kwargs["tools"] = [
                 {"name": t["name"], "description": t["description"], "input_schema": t["input_schema"]} for t in tools
             ]
-        response = self._client.messages.create(
-            model=self._model,
-            max_tokens=self._max_tokens,
-            system=system,
-            messages=_to_anthropic(messages),
-            **kwargs,
-        )
+        with observe("anthropic", self._model, "chat") as usage:
+            response = self._client.messages.create(
+                model=self._model,
+                max_tokens=self._max_tokens,
+                system=system,
+                messages=_to_anthropic(messages),
+                **kwargs,
+            )
+            usage.set(response.usage.input_tokens, response.usage.output_tokens)
         if response.stop_reason in ("max_tokens", "refusal"):
             raise LlmError(f"chat: stop_reason={response.stop_reason}", code=response.stop_reason)
         texts = [block.text for block in response.content if block.type == "text"]
@@ -151,17 +156,21 @@ class OpenAIClient:
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         logger.info("openai %s -> embed (%d texts)", self._embedding_model, len(texts))
-        response = self._client.embeddings.create(model=self._embedding_model, input=texts)
+        with observe("openai", self._embedding_model, "embeddings") as usage:
+            response = self._client.embeddings.create(model=self._embedding_model, input=texts)
+            usage.set(response.usage.prompt_tokens if response.usage else None, 0)
         return [list(item.embedding) for item in sorted(response.data, key=lambda d: d.index)]
 
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("openai %s -> %s", self._model, schema_name)
-        response = self._client.responses.create(
-            model=self._model,
-            instructions=system,
-            input=user,
-            text={"format": {"type": "json_schema", "name": schema_name, "schema": schema, "strict": True}},
-        )
+        with observe("openai", self._model, "chat", schema_name) as usage:
+            response = self._client.responses.create(
+                model=self._model,
+                instructions=system,
+                input=user,
+                text={"format": {"type": "json_schema", "name": schema_name, "schema": schema, "strict": True}},
+            )
+            usage.set(*_openai_usage(response))
         if not response.output_text:
             raise LlmError(f"{schema_name}: empty output (status={response.status})")
         return json.loads(response.output_text)
@@ -180,15 +189,22 @@ class OpenAIClient:
                 }
                 for t in tools
             ]
-        response = self._client.responses.create(
-            model=self._model, instructions=system, input=_to_openai(messages), **kwargs
-        )
+        with observe("openai", self._model, "chat") as usage:
+            response = self._client.responses.create(
+                model=self._model, instructions=system, input=_to_openai(messages), **kwargs
+            )
+            usage.set(*_openai_usage(response))
         calls = [
             {"id": item.call_id, "name": item.name, "arguments": json.loads(item.arguments)}
             for item in response.output
             if item.type == "function_call"
         ]
         return {"text": response.output_text or None, "tool_calls": calls}
+
+
+def _openai_usage(response: Any) -> tuple[int | None, int | None]:
+    usage = getattr(response, "usage", None)
+    return (usage.input_tokens, usage.output_tokens) if usage else (None, None)
 
 
 def _to_openai(messages: list[Message]) -> list[Json]:
@@ -224,12 +240,13 @@ class OllamaClient:
 
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("ollama %s -> %s", self._model, schema_name)
-        message = self._post({
-            "model": self._model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "format": schema,
-            "stream": False,
-        }, schema_name)
+        with observe("ollama", self._model, "chat", schema_name) as usage:
+            message = self._post({
+                "model": self._model,
+                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                "format": schema,
+                "stream": False,
+            }, schema_name, usage)
         if not message.get("content"):
             raise LlmError(f"{schema_name}: empty output")
         try:
@@ -250,7 +267,8 @@ class OllamaClient:
                     "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
                 for t in tools
             ]
-        message = self._post(body, "chat")
+        with observe("ollama", self._model, "chat") as usage:
+            message = self._post(body, "chat", usage)
         calls = []
         for call in message.get("tool_calls") or []:
             # Ollama's tool calls carry no id; the neutral format needs one to pair results with calls
@@ -264,13 +282,16 @@ class OllamaClient:
 
     def embed(self, texts: list[str]) -> list[list[float]]:
         logger.info("ollama %s -> embed (%d texts)", self._embedding_model, len(texts))
-        payload = self._request("/api/embed", {"model": self._embedding_model, "input": texts}, "embed")
+        with observe("ollama", self._embedding_model, "embeddings") as usage:
+            payload = self._request("/api/embed", {"model": self._embedding_model, "input": texts}, "embed")
+            usage.set(payload.get("prompt_eval_count"), 0)
         return [list(map(float, v)) for v in payload.get("embeddings") or []]
 
-    def _post(self, body: Json, what: str) -> Json:
+    def _post(self, body: Json, what: str, usage: Any) -> Json:
         if self._think is not None:
             body["think"] = self._think
         payload = self._request("/api/chat", body, what)
+        usage.set(payload.get("prompt_eval_count"), payload.get("eval_count"))
         if payload.get("done_reason") == "length":
             raise LlmError(f"{what}: output hit the length limit", code="max_tokens")
         return payload.get("message") or {}

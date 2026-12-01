@@ -106,6 +106,11 @@ public final class Recipe {
         }
     }
 
+    /** A JSON file outside any one recipe, e.g. recipes/pricing.json. */
+    public static JsonNode readJsonFile(Path path) {
+        return readJson(path);
+    }
+
     private static JsonNode readJson(Path path) {
         try {
             return JSON.readTree(read(path));

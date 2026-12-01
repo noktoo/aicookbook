@@ -50,6 +50,7 @@ Rule of thumb: use the simplest pattern that solves the task. Every extra LLM ca
 - Follow the **OpenTelemetry GenAI semantic conventions** (`gen_ai.*` attributes, span name `{operation} {model}`). Note that as of 2026 they are still at **Development** status, not Stable, and moved to their own repository (`semantic-conventions-genai`) in June 2026. Pin the version you emit.
 - **Do not log prompts and completions by default.** They contain user data. If you need them for debugging, store them separately, access-controlled and with a short retention.
 - Track evals and production metrics together: a rising "low confidence" or "unsupported" rate in routing is often the first sign of prompt drift.
+- **In this cookbook**: every provider call emits a `{operation} {model}` CLIENT span with `gen_ai.provider.name`, `gen_ai.operation.name`, `gen_ai.request.model` and token usage, and notifies telemetry listeners. The CLIs register a `UsageMeter` and print calls, tokens and estimated cost per model to stderr, using the list prices in `recipes/pricing.json`. Spans are no-ops until you register an OpenTelemetry SDK (Python/TypeScript/Java) or listen to the `polyglot-ai-cookbook` ActivitySource (.NET). See [porting guide §9](porting-guide.md#9-telemetry).
 
 ## 5. Quality: evals and prompt versioning
 
