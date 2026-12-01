@@ -20,18 +20,39 @@ interface Config {
   fetch_timeout_seconds: number;
   max_fetch_bytes: number;
 }
-interface HybridConfig { bm25: { k1: number; b: number }; stopwords: string[] }
-export interface SearchResult { title: string; url: string; snippet: string }
+interface HybridConfig {
+  bm25: { k1: number; b: number };
+  stopwords: string[];
+}
+export interface SearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+}
 
-const ENTITIES: [string, string][] = [["&nbsp;", " "], ["&lt;", "<"], ["&gt;", ">"], ["&quot;", '"'], ["&#39;", "'"], ["&amp;", "&"]];
+const ENTITIES: [string, string][] = [
+  ["&nbsp;", " "],
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&#39;", "'"],
+  ["&amp;", "&"],
+];
 
 /** Scripts, styles and comments removed; block ends become line breaks; tags removed; a few entities decoded. */
 export function htmlToText(html: string): string {
   let text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
-  text = text.replace(/<br\s*\/?>|<\/(p|div|h[1-6]|li|tr|title|article|section|main|nav|header|footer|ul|ol|table)\s*>/gi, "\n");
+  text = text.replace(
+    /<br\s*\/?>|<\/(p|div|h[1-6]|li|tr|title|article|section|main|nav|header|footer|ul|ol|table)\s*>/gi,
+    "\n",
+  );
   text = text.replace(/<[^>]*>/g, "");
   for (const [entity, char] of ENTITIES) text = text.replaceAll(entity, char);
-  return text.split("\n").map((line) => line.replace(/[ \t\r\f\v]+/g, " ").trim()).filter((l) => l).join("\n");
+  return text
+    .split("\n")
+    .map((line) => line.replace(/[ \t\r\f\v]+/g, " ").trim())
+    .filter((l) => l)
+    .join("\n");
 }
 
 export function pageTitle(html: string): string {
@@ -63,7 +84,11 @@ export class OfflineWeb implements WebBackend {
   constructor() {
     const config = hybrid.config<HybridConfig>();
     this.stopwords = new Set(config.stopwords);
-    this.bm25 = new Bm25(this.urls.map((u) => terms(this.stopwords, this.texts.get(u)!)), config.bm25.k1, config.bm25.b);
+    this.bm25 = new Bm25(
+      this.urls.map((u) => terms(this.stopwords, this.texts.get(u)!)),
+      config.bm25.k1,
+      config.bm25.b,
+    );
   }
 
   async search(query: string, count: number): Promise<SearchResult[]> {
@@ -81,7 +106,10 @@ export class OfflineWeb implements WebBackend {
 
 /** Real HTTP fetches and Brave Search (BRAVE_API_KEY). Redirects are not followed; size and time are capped. */
 export class LiveWeb implements WebBackend {
-  constructor(private readonly timeoutMs: number, private readonly maxBytes: number) {}
+  constructor(
+    private readonly timeoutMs: number,
+    private readonly maxBytes: number,
+  ) {}
 
   async search(query: string, count: number): Promise<SearchResult[]> {
     const key = process.env.BRAVE_API_KEY;
@@ -92,8 +120,14 @@ export class LiveWeb implements WebBackend {
       signal: AbortSignal.timeout(this.timeoutMs),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = (await response.json()) as { web?: { results?: { title?: string; url?: string; description?: string }[] } };
-    return (data.web?.results ?? []).map((r) => ({ title: r.title ?? "", url: r.url ?? "", snippet: htmlToText(r.description ?? "") }));
+    const data = (await response.json()) as {
+      web?: { results?: { title?: string; url?: string; description?: string }[] };
+    };
+    return (data.web?.results ?? []).map((r) => ({
+      title: r.title ?? "",
+      url: r.url ?? "",
+      snippet: htmlToText(r.description ?? ""),
+    }));
   }
 
   async fetch(url: string): Promise<string> {
@@ -128,7 +162,11 @@ export class Research {
     this.stopwords = new Set(hc.stopwords);
     this.sections = chunkMarkdown("handbook.md", readFileSync(join(recipe.root, "handbook.md"), "utf-8"));
     this.byId = new Map(this.sections.map((s) => [s.id, s]));
-    this.bm25 = new Bm25(this.sections.map((s) => terms(this.stopwords, `${s.title}\n${s.body}`)), hc.bm25.k1, hc.bm25.b);
+    this.bm25 = new Bm25(
+      this.sections.map((s) => terms(this.stopwords, `${s.title}\n${s.body}`)),
+      hc.bm25.k1,
+      hc.bm25.b,
+    );
   }
 
   /** Egress control in code: https only, and the host must be an allowed domain or a subdomain of one. */
@@ -169,7 +207,9 @@ export class Research {
     try {
       html = await this.web.fetch(url);
     } catch (e) {
-      return e instanceof PageNotFound ? { error: `page not found: ${url}` } : { error: `fetch failed: ${(e as Error).message}` };
+      return e instanceof PageNotFound
+        ? { error: `page not found: ${url}` }
+        : { error: `fetch failed: ${(e as Error).message}` };
     }
     const text = htmlToText(html);
     const shown = [...text].slice(0, this.config.max_page_chars).join("");
@@ -195,9 +235,11 @@ export class Research {
       else if (c.source === "handbook") {
         const section = this.byId.get(c.ref);
         if (!section) problems.push(`citation ${i}: unknown handbook section ${c.ref}`);
-        else if (!normalize(`${section.title}\n${section.body}`).includes(quote)) problems.push(`citation ${i}: quote not found in section ${c.ref}`);
+        else if (!normalize(`${section.title}\n${section.body}`).includes(quote))
+          problems.push(`citation ${i}: quote not found in section ${c.ref}`);
       } else if (!this.fetched.has(c.ref)) problems.push(`citation ${i}: page ${c.ref} was not fetched in this run`);
-      else if (!normalize(this.fetched.get(c.ref)!).includes(quote)) problems.push(`citation ${i}: quote not found on page ${c.ref}`);
+      else if (!normalize(this.fetched.get(c.ref)!).includes(quote))
+        problems.push(`citation ${i}: quote not found on page ${c.ref}`);
     });
     return problems;
   };
@@ -214,8 +256,15 @@ export function createWeb(): WebBackend {
 export async function run(llm: LlmClient, input: { question: string }): Promise<Json> {
   const research = new Research(createWeb());
   const outcome = await runLoop(
-    llm, recipe.prompt("system"), input.question, recipe.json<ToolDefinition[]>("tools.json"), research.execute,
-    research.config.max_steps, "submit_answer", research.verify, recipe.prompt("reminder"),
+    llm,
+    recipe.prompt("system"),
+    input.question,
+    recipe.json<ToolDefinition[]>("tools.json"),
+    research.execute,
+    research.config.max_steps,
+    "submit_answer",
+    research.verify,
+    recipe.prompt("reminder"),
   );
   const final = outcome.final as { answer: string; citations: Json[] } | null;
   const citations = final?.citations ?? [];

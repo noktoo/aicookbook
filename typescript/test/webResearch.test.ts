@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { Recipe, type Json } from "../src/assets.js";
 import { OfflineWeb, Research, htmlToText } from "../src/context/webResearch.js";
 
-const cases = new Recipe("context/web-research").json<{ id: string; tool: string; arguments: Json; expect: unknown }[]>("fixtures/tools.json");
+const cases = new Recipe("context/web-research").json<{ id: string; tool: string; arguments: Json; expect: unknown }[]>(
+  "fixtures/tools.json",
+);
 
 describe("web research tools", () => {
   for (const c of cases) {

@@ -50,6 +50,8 @@ async def test_support_server_over_stdio() -> None:
 def test_strict_schema_normalises_sdk_output(anyio_backend: str) -> None:
     schema = {"type": "object", "title": "x", "properties": {"order_id": {"type": "string", "title": "Order Id"}}}
     assert agent.strict_schema(schema) == {
-        "type": "object", "properties": {"order_id": {"type": "string"}},
-        "required": ["order_id"], "additionalProperties": False,
+        "type": "object",
+        "properties": {"order_id": {"type": "string"}},
+        "required": ["order_id"],
+        "additionalProperties": False,
     }

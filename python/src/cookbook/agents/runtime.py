@@ -5,7 +5,8 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from cookbook.assets import Recipe
 from cookbook.knowledge.agentic_rag import NotesTools
@@ -29,17 +30,28 @@ class Billing:
         self.pending: list[Json] = []
 
     def check(self, args: Json) -> tuple[Json, str]:
-        found = [t for t in self.transactions
-                 if t["customer_id"] == args.get("customer_id") and t["date"] == args.get("transaction_date")]
+        found = [
+            t
+            for t in self.transactions
+            if t["customer_id"] == args.get("customer_id") and t["date"] == args.get("transaction_date")
+        ]
         if not found:
             return {"error": f"no transactions for {args.get('customer_id')} on {args.get('transaction_date')}"}, "executed"
         for t in found:
             self.verified[t["transaction_id"]] = t
-        return {"transactions": [
-            {"transaction_id": t["transaction_id"], "amount": t["amount"], "status": t["status"],
-             "duplicate_of": t["duplicate_of"], "refund_eligible": t["duplicate_of"] is not None,
-             "payment_method": t["payment_method"]}
-            for t in found]}, "executed"
+        return {
+            "transactions": [
+                {
+                    "transaction_id": t["transaction_id"],
+                    "amount": t["amount"],
+                    "status": t["status"],
+                    "duplicate_of": t["duplicate_of"],
+                    "refund_eligible": t["duplicate_of"] is not None,
+                    "payment_method": t["payment_method"],
+                }
+                for t in found
+            ]
+        }, "executed"
 
     def refund(self, args: Json) -> tuple[Json, str]:
         tid = args.get("transaction_id", "")
@@ -57,8 +69,11 @@ class Billing:
         if txn["amount"] > self.limit:
             pending = {"transaction_id": tid, "amount": txn["amount"], "reason": args.get("reason", "")}
             self.pending.append(pending)
-            return {"status": "pending_approval", "transaction_id": tid,
-                    "reason": f"refunds over ${self.limit} need L2 approval"}, "pending_approval"
+            return {
+                "status": "pending_approval",
+                "transaction_id": tid,
+                "reason": f"refunds over ${self.limit} need L2 approval",
+            }, "pending_approval"
         refund = {"refund_id": f"ref_{len(self.refunds) + 1:03d}", "transaction_id": tid, "amount": txn["amount"]}
         self.refunds.append(refund)
         return {**refund, "status": "processed", "eta": "3-5 business days"}, "executed"
@@ -103,9 +118,17 @@ class Runtime:
         return [] if rid is None or rid in issued else [f"refund_id {rid} was not issued in this case"]
 
 
-def run_loop(llm: LlmClient, system: str, task: str, tools: list[Json], execute: Execute, max_steps: int,
-             finish: str | None = None, validate: Callable[[Json], list[str]] | None = None,
-             reminder: str | None = None) -> Json:
+def run_loop(
+    llm: LlmClient,
+    system: str,
+    task: str,
+    tools: list[Json],
+    execute: Execute,
+    max_steps: int,
+    finish: str | None = None,
+    validate: Callable[[Json], list[str]] | None = None,
+    reminder: str | None = None,
+) -> Json:
     """A bounded agent loop. With `finish`, only an accepted call of that tool ends it; without, a text answer does."""
     messages: list[Json] = [{"role": "user", "content": task}]
     calls: list[Json] = []
@@ -121,6 +144,7 @@ def run_loop(llm: LlmClient, system: str, task: str, tools: list[Json], execute:
         messages.append({"role": "assistant", "content": turn["text"], "tool_calls": turn["tool_calls"]})
         final: Json | None = None
         for call in turn["tool_calls"]:
+            result: Json
             if call["name"] not in allowed:  # least privilege in code: the definitions alone don't stop a call
                 result, decision = {"error": f"tool {call['name']} is not available to this agent"}, "blocked"
             elif call["name"] == finish:

@@ -6,7 +6,10 @@ import type { EventConfirmation, EventDetails, EventExtraction, PromptChainingRe
 
 const recipe = new Recipe("workflows/01-prompt-chaining");
 
-export interface PromptChainingInput { user_input: string; today?: string }
+export interface PromptChainingInput {
+  user_input: string;
+  today?: string;
+}
 
 export async function run(llm: LlmClient, input: PromptChainingInput): Promise<PromptChainingResult> {
   const config = recipe.config<{ confidence_threshold: number; assistant_name: string }>();
@@ -14,7 +17,12 @@ export async function run(llm: LlmClient, input: PromptChainingInput): Promise<P
 
   // Step 1: is this a calendar event at all?
   const extraction = await ask<EventExtraction>(
-    llm, recipe, recipe.prompt("extract.system", { today }), input.user_input, "event_extraction");
+    llm,
+    recipe,
+    recipe.prompt("extract.system", { today }),
+    input.user_input,
+    "event_extraction",
+  );
 
   // Gate: plain code decides whether the chain continues
   if (!extraction.is_calendar_event || extraction.confidence_score < config.confidence_threshold) {
@@ -24,12 +32,21 @@ export async function run(llm: LlmClient, input: PromptChainingInput): Promise<P
 
   // Step 2: structured event details
   const details = await ask<EventDetails>(
-    llm, recipe, recipe.prompt("parse.system", { today }), extraction.description, "event_details");
+    llm,
+    recipe,
+    recipe.prompt("parse.system", { today }),
+    extraction.description,
+    "event_details",
+  );
 
   // Step 3: user-facing confirmation, based on step 2's output
   const confirmation = await ask<EventConfirmation>(
-    llm, recipe, recipe.prompt("confirm.system", { assistant_name: config.assistant_name }),
-    JSON.stringify(details), "event_confirmation");
+    llm,
+    recipe,
+    recipe.prompt("confirm.system", { assistant_name: config.assistant_name }),
+    JSON.stringify(details),
+    "event_confirmation",
+  );
 
   return { status: "accepted", extraction, details, confirmation };
 }

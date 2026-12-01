@@ -67,7 +67,8 @@ async function readJson(req: IncomingMessage): Promise<Json> {
     chunks.push(chunk as Buffer);
   }
   const parsed: unknown = JSON.parse(Buffer.concat(chunks).toString("utf-8") || "{}");
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new SyntaxError("body must be a JSON object");
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+    throw new SyntaxError("body must be a JSON object");
   return parsed as Json;
 }
 

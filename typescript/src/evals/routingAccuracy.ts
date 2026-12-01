@@ -4,10 +4,26 @@ import type { LlmClient } from "../llm.js";
 
 const recipe = new Recipe("evals/routing-accuracy");
 
-interface Config { target_recipe: string; target_prompt: string; target_schema: string; labels: string[]; min_accuracy: number }
-export interface EvalCase { id: string; input: { user_input: string }; expected: string }
-export interface EvalInput { cases?: EvalCase[] }
-export interface LabelScore { precision: number | null; recall: number | null; support: number }
+interface Config {
+  target_recipe: string;
+  target_prompt: string;
+  target_schema: string;
+  labels: string[];
+  min_accuracy: number;
+}
+export interface EvalCase {
+  id: string;
+  input: { user_input: string };
+  expected: string;
+}
+export interface EvalInput {
+  cases?: EvalCase[];
+}
+export interface LabelScore {
+  precision: number | null;
+  recall: number | null;
+  support: number;
+}
 export interface EvalResult {
   total: number;
   correct: number;

@@ -14,7 +14,7 @@ dependencies = [
 cookbook = "cookbook.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "ruff>=0.14", "mypy>=1.18"]
 
 [build-system]
 requires = ["hatchling"]
@@ -25,3 +25,16 @@ packages = ["src/cookbook"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["E501"]  # long regexes and docstrings; the formatter handles code
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+warn_unused_ignores = true

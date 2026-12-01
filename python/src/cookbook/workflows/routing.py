@@ -17,8 +17,10 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
     today = input.get("today") or today_text()
 
     route = llm.complete_json(
-        recipe.prompt("route.system"), input["user_input"],
-        "calendar_request_type", recipe.schema("calendar_request_type"),
+        recipe.prompt("route.system"),
+        input["user_input"],
+        "calendar_request_type",
+        recipe.schema("calendar_request_type"),
     )
     result: dict[str, Any] = {"status": None, "route": route, "details": None, "response": None}
 
@@ -28,19 +30,22 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
 
     if route["request_type"] == "new_event":
         details = llm.complete_json(
-            recipe.prompt("new_event.system", today=today), route["description"],
-            "new_event_details", recipe.schema("new_event_details"),
+            recipe.prompt("new_event.system", today=today),
+            route["description"],
+            "new_event_details",
+            recipe.schema("new_event_details"),
         )
         response = {
             "success": True,
-            "message": f"Created new event '{details['name']}' for {details['date']} "
-                       f"with {', '.join(details['participants'])}",
+            "message": f"Created new event '{details['name']}' for {details['date']} with {', '.join(details['participants'])}",
             "calendar_link": f"calendar://new?event={quote(details['name'], safe='')}",
         }
     elif route["request_type"] == "modify_event":
         details = llm.complete_json(
-            recipe.prompt("modify_event.system", today=today), route["description"],
-            "modify_event_details", recipe.schema("modify_event_details"),
+            recipe.prompt("modify_event.system", today=today),
+            route["description"],
+            "modify_event_details",
+            recipe.schema("modify_event_details"),
         )
         response = {
             "success": True,

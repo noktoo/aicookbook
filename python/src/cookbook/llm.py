@@ -72,7 +72,8 @@ class AnthropicClient:
     def __init__(self, model: str | None = None, max_tokens: int = 8192, client: Any = None) -> None:
         from anthropic import Anthropic  # imported lazily: only needed for this provider
 
-        self._client = client or Anthropic()  # reads ANTHROPIC_API_KEY
+        # Any: the SDK is imported lazily, and tests inject a client pointed at a fake server
+        self._client: Any = client or Anthropic()  # reads ANTHROPIC_API_KEY
         self._model = model or DEFAULT_MODELS["anthropic"]
         self._max_tokens = max_tokens
 
@@ -120,18 +121,21 @@ class AnthropicClient:
         ]
         return {"text": "".join(texts) if texts else None, "tool_calls": calls}
 
-
     def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
-        with observe("anthropic", self._model, "chat") as usage, self._client.messages.stream(
-            model=self._model, max_tokens=self._max_tokens, system=system, messages=_to_anthropic(messages)
-        ) as stream:
+        with (
+            observe("anthropic", self._model, "chat") as usage,
+            self._client.messages.stream(
+                model=self._model, max_tokens=self._max_tokens, system=system, messages=_to_anthropic(messages)
+            ) as stream,
+        ):
             yield from stream.text_stream
             final = stream.get_final_message()
             usage.set(final.usage.input_tokens, final.usage.output_tokens)
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        raise LlmError("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
-                       code="embeddings_unsupported")
+        raise LlmError(
+            "Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash", code="embeddings_unsupported"
+        )
 
 
 def _to_anthropic(messages: list[Message]) -> list[Json]:
@@ -147,8 +151,7 @@ def _to_anthropic(messages: list[Message]) -> list[Json]:
         elif message.get("tool_calls"):
             blocks: list[Json] = [{"type": "text", "text": message["content"]}] if message.get("content") else []
             blocks += [
-                {"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["arguments"]}
-                for c in message["tool_calls"]
+                {"type": "tool_use", "id": c["id"], "name": c["name"], "input": c["arguments"]} for c in message["tool_calls"]
             ]
             out.append({"role": "assistant", "content": blocks})
         else:
@@ -162,7 +165,7 @@ class OpenAIClient:
     def __init__(self, model: str | None = None, client: Any = None, embedding_model: str | None = None) -> None:
         from openai import OpenAI
 
-        self._client = client or OpenAI()  # reads OPENAI_API_KEY
+        self._client: Any = client or OpenAI()  # reads OPENAI_API_KEY
         self._model = model or DEFAULT_MODELS["openai"]
         self._embedding_model = embedding_model or os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODELS["openai"]
 
@@ -213,9 +216,7 @@ class OpenAIClient:
                 for t in tools
             ]
         with observe("openai", self._model, "chat") as usage:
-            response = self._client.responses.create(
-                model=self._model, instructions=system, input=_to_openai(messages), **kwargs
-            )
+            response = self._client.responses.create(model=self._model, instructions=system, input=_to_openai(messages), **kwargs)
             usage.set(*_openai_usage(response))
         calls = [
             {"id": item.call_id, "name": item.name, "arguments": json.loads(item.arguments)}
@@ -251,8 +252,9 @@ def _to_openai(messages: list[Message]) -> list[Json]:
 class OllamaClient:
     """Local models via Ollama's native /api/chat: JSON schema in `format`, function tools. Plain HTTP, no SDK."""
 
-    def __init__(self, model: str | None = None, host: str | None = None, timeout: float = 300.0,
-                 embedding_model: str | None = None) -> None:
+    def __init__(
+        self, model: str | None = None, host: str | None = None, timeout: float = 300.0, embedding_model: str | None = None
+    ) -> None:
         self._model = model or DEFAULT_MODELS["ollama"]
         self._embedding_model = embedding_model or os.environ.get("EMBEDDING_MODEL") or DEFAULT_EMBEDDING_MODELS["ollama"]
         self._host = _ollama_host(host or os.environ.get("OLLAMA_HOST") or DEFAULT_OLLAMA_HOST)
@@ -264,12 +266,16 @@ class OllamaClient:
     def complete_json(self, system: str, user: str, schema_name: str, schema: Json) -> Json:
         logger.info("ollama %s -> %s", self._model, schema_name)
         with observe("ollama", self._model, "chat", schema_name) as usage:
-            message = self._post({
-                "model": self._model,
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "format": schema,
-                "stream": False,
-            }, schema_name, usage)
+            message = self._post(
+                {
+                    "model": self._model,
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                    "format": schema,
+                    "stream": False,
+                },
+                schema_name,
+                usage,
+            )
         if not message.get("content"):
             raise LlmError(f"{schema_name}: empty output")
         try:
@@ -286,8 +292,10 @@ class OllamaClient:
         }
         if tools:
             body["tools"] = [
-                {"type": "function", "function": {
-                    "name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
+                {
+                    "type": "function",
+                    "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]},
+                }
                 for t in tools
             ]
         with observe("ollama", self._model, "chat") as usage:
@@ -312,8 +320,11 @@ class OllamaClient:
 
     def stream_text(self, system: str, messages: list[Message]) -> Iterator[str]:
         """POST /api/chat with stream: true; Ollama answers with one JSON object per line."""
-        body: Json = {"model": self._model, "messages": [{"role": "system", "content": system}, *_to_ollama(messages)],
-                      "stream": True}
+        body: Json = {
+            "model": self._model,
+            "messages": [{"role": "system", "content": system}, *_to_ollama(messages)],
+            "stream": True,
+        }
         if self._think is not None:
             body["think"] = self._think
         with observe("ollama", self._model, "chat") as usage:
@@ -362,6 +373,7 @@ class OllamaClient:
                 raise LlmError(f"{what}: Ollama timed out", code="timeout", retryable=True) from e
             raise LlmError(f"Ollama not reachable at {self._host} (is `ollama serve` running?)", code="unreachable") from e
 
+
 def _ollama_think(value: str | None) -> bool | str | None:
     """OLLAMA_THINK: unset = model default, true/false, or a model-defined level such as "low"."""
     if not value:
@@ -394,12 +406,16 @@ def _to_ollama(messages: list[Message]) -> list[Json]:
     names: dict[str, str] = {}
     for message in messages:
         if message["role"] == "tool":
-            out.append({"role": "tool", "content": message["content"],
-                        "tool_name": names.get(message["tool_call_id"], "")})
+            out.append({"role": "tool", "content": message["content"], "tool_name": names.get(message["tool_call_id"], "")})
         elif message.get("tool_calls"):
             names = {c["id"]: c["name"] for c in message["tool_calls"]}
-            out.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": [
-                {"function": {"name": c["name"], "arguments": c["arguments"]}} for c in message["tool_calls"]]})
+            out.append(
+                {
+                    "role": "assistant",
+                    "content": message.get("content") or "",
+                    "tool_calls": [{"function": {"name": c["name"], "arguments": c["arguments"]}} for c in message["tool_calls"]],
+                }
+            )
         else:
             out.append({"role": message["role"], "content": message["content"]})
     return out
@@ -458,9 +474,7 @@ class MockClient:
     """
 
     def __init__(self, responses: dict[str, Any]) -> None:
-        self._queues = {
-            name: deque(value if isinstance(value, list) else [value]) for name, value in responses.items()
-        }
+        self._queues = {name: deque(value if isinstance(value, list) else [value]) for name, value in responses.items()}
         self.calls: list[tuple[str, str, Any]] = []
 
     def _next(self, key: str) -> Any:

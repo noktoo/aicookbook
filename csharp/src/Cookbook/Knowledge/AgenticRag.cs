@@ -147,7 +147,11 @@ public sealed partial class NotesTools
         var content = string.Join("\n", Enumerable.Range(start, end - start + 1).Select(n => $"{n}: {lines[n - 1]}"));
         return new JsonObject
         {
-            ["path"] = path, ["total_lines"] = lines.Count, ["start"] = start, ["end"] = end, ["content"] = content,
+            ["path"] = path,
+            ["total_lines"] = lines.Count,
+            ["start"] = start,
+            ["end"] = end,
+            ["content"] = content,
         };
     }
 
@@ -194,15 +198,15 @@ public sealed partial class NotesTools
             case "grep": return Grep(Text(args, "pattern"), OptionalInt(args, "max_results"), OptionalInt(args, "context"));
             case "read_file": return ReadFile(Text(args, "path"), OptionalInt(args, "offset"), OptionalInt(args, "limit"));
             case "submit_answer":
-            {
-                List<Citation> citations = [];
-                if (args.TryGetProperty("citations", out var list) && list.ValueKind == JsonValueKind.Array)
-                    citations = list.Deserialize<List<Citation>>(Json.Options) ?? [];
-                var problems = Verify(citations);
-                return problems.Count > 0
-                    ? new JsonObject { ["error"] = "some citations could not be verified; fix or drop them", ["unverified"] = problems }
-                    : new JsonObject { ["accepted"] = true };
-            }
+                {
+                    List<Citation> citations = [];
+                    if (args.TryGetProperty("citations", out var list) && list.ValueKind == JsonValueKind.Array)
+                        citations = list.Deserialize<List<Citation>>(Json.Options) ?? [];
+                    var problems = Verify(citations);
+                    return problems.Count > 0
+                        ? new JsonObject { ["error"] = "some citations could not be verified; fix or drop them", ["unverified"] = problems }
+                        : new JsonObject { ["accepted"] = true };
+                }
             default: return Error($"unknown tool: {name}");
         }
     }

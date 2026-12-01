@@ -20,8 +20,10 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
 
     # Step 1: is this a calendar event at all?
     extraction = llm.complete_json(
-        recipe.prompt("extract.system", today=today), user_input,
-        "event_extraction", recipe.schema("event_extraction"),
+        recipe.prompt("extract.system", today=today),
+        user_input,
+        "event_extraction",
+        recipe.schema("event_extraction"),
     )
 
     # Gate: plain code decides whether the chain continues
@@ -31,13 +33,17 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
 
     # Step 2: structured event details
     details = llm.complete_json(
-        recipe.prompt("parse.system", today=today), extraction["description"],
-        "event_details", recipe.schema("event_details"),
+        recipe.prompt("parse.system", today=today),
+        extraction["description"],
+        "event_details",
+        recipe.schema("event_details"),
     )
 
     # Step 3: user-facing confirmation, based on step 2's output
     confirmation = llm.complete_json(
-        recipe.prompt("confirm.system", assistant_name=config["assistant_name"]), json.dumps(details),
-        "event_confirmation", recipe.schema("event_confirmation"),
+        recipe.prompt("confirm.system", assistant_name=config["assistant_name"]),
+        json.dumps(details),
+        "event_confirmation",
+        recipe.schema("event_confirmation"),
     )
     return {"status": "accepted", "extraction": extraction, "details": details, "confirmation": confirmation}

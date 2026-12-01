@@ -20,7 +20,7 @@ def assert_subset(expected: Any, actual: Any, path: str = "$") -> None:
             assert_subset(value, actual[key], f"{path}.{key}")
     elif isinstance(expected, list):
         assert isinstance(actual, list) and len(actual) == len(expected), f"{path}: expected {expected!r}, got {actual!r}"
-        for i, (e, a) in enumerate(zip(expected, actual)):
+        for i, (e, a) in enumerate(zip(expected, actual, strict=True)):
             assert_subset(e, a, f"{path}[{i}]")
     else:
         assert actual == expected, f"{path}: expected {expected!r}, got {actual!r}"
@@ -70,7 +70,7 @@ def test_memory_sends_the_full_history() -> None:
     case = Recipe("building-blocks/02-memory").cases()[0]
     llm = MockClient(case["mock"])
     WORKFLOWS["bb-02-memory"](llm, case["input"])
-    (_, _, messages), = llm.calls
+    ((_, _, messages),) = llm.calls
     assert messages == case["input"]["history"] + [{"role": "user", "content": case["input"]["message"]}]
 
 

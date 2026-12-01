@@ -37,16 +37,35 @@ export async function run(llm: LlmClient, input: { task: string }): Promise<Json
     const task = String(args.task ?? "");
     // Context isolation: the subagent sees only its task, never the orchestrator's conversation
     const outcome = await runLoop(
-      llm, recipe.prompt(agentName), task, runtime.tools(agent.tools), runtime.execute, config.subagent_max_steps,
+      llm,
+      recipe.prompt(agentName),
+      task,
+      runtime.tools(agent.tools),
+      runtime.execute,
+      config.subagent_max_steps,
     );
-    delegations.push({ agent: agentName, task, status: outcome.status, answer: outcome.final, steps: outcome.steps, tool_calls: outcome.tool_calls });
+    delegations.push({
+      agent: agentName,
+      task,
+      status: outcome.status,
+      answer: outcome.final,
+      steps: outcome.steps,
+      tool_calls: outcome.tool_calls,
+    });
     console.info(`delegate ${agentName} -> ${outcome.status}`);
     return [{ agent: agentName, status: outcome.status, answer: outcome.final }, "executed"];
   };
 
   const outcome = await runLoop(
-    llm, recipe.prompt("orchestrator"), input.task, tools, execute, config.max_steps,
-    "submit_report", runtime.checkRefundId, recipe.prompt("reminder"),
+    llm,
+    recipe.prompt("orchestrator"),
+    input.task,
+    tools,
+    execute,
+    config.max_steps,
+    "submit_report",
+    runtime.checkRefundId,
+    recipe.prompt("reminder"),
   );
   return {
     status: outcome.status,

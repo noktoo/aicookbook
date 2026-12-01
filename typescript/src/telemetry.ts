@@ -41,38 +41,58 @@ export class Usage {
 
 /** Times the call, records the usage the callback sets, emits a span and notifies listeners (also on errors). */
 export function observe<T>(
-  provider: string, model: string, operation: LlmCall["operation"], schemaName: string | null, fn: (usage: Usage) => Promise<T>,
+  provider: string,
+  model: string,
+  operation: LlmCall["operation"],
+  schemaName: string | null,
+  fn: (usage: Usage) => Promise<T>,
 ): Promise<T> {
-  return tracer.startActiveSpan(`${operation} ${model}`, {
-    kind: SpanKind.CLIENT,
-    attributes: { "gen_ai.provider.name": provider, "gen_ai.operation.name": operation, "gen_ai.request.model": model },
-  }, async (span) => {
-    const usage = new Usage();
-    const start = performance.now();
-    let error: string | null = null;
-    try {
-      return await fn(usage);
-    } catch (e) {
-      error = (e as { code?: string }).code ?? (e as Error).name ?? "Error";
-      span.setAttribute("error.type", error);
-      span.setStatus({ code: SpanStatusCode.ERROR });
-      throw e;
-    } finally {
-      if (usage.input_tokens !== null) span.setAttribute("gen_ai.usage.input_tokens", usage.input_tokens);
-      if (usage.output_tokens !== null) span.setAttribute("gen_ai.usage.output_tokens", usage.output_tokens);
-      span.end();
-      const call: LlmCall = {
-        provider, model, operation, schema_name: schemaName, input_tokens: usage.input_tokens,
-        output_tokens: usage.output_tokens, duration_ms: performance.now() - start, error,
-      };
-      for (const listener of [...listeners]) listener(call);
-    }
-  });
+  return tracer.startActiveSpan(
+    `${operation} ${model}`,
+    {
+      kind: SpanKind.CLIENT,
+      attributes: {
+        "gen_ai.provider.name": provider,
+        "gen_ai.operation.name": operation,
+        "gen_ai.request.model": model,
+      },
+    },
+    async (span) => {
+      const usage = new Usage();
+      const start = performance.now();
+      let error: string | null = null;
+      try {
+        return await fn(usage);
+      } catch (e) {
+        error = (e as { code?: string }).code ?? (e as Error).name ?? "Error";
+        span.setAttribute("error.type", error);
+        span.setStatus({ code: SpanStatusCode.ERROR });
+        throw e;
+      } finally {
+        if (usage.input_tokens !== null) span.setAttribute("gen_ai.usage.input_tokens", usage.input_tokens);
+        if (usage.output_tokens !== null) span.setAttribute("gen_ai.usage.output_tokens", usage.output_tokens);
+        span.end();
+        const call: LlmCall = {
+          provider,
+          model,
+          operation,
+          schema_name: schemaName,
+          input_tokens: usage.input_tokens,
+          output_tokens: usage.output_tokens,
+          duration_ms: performance.now() - start,
+          error,
+        };
+        for (const listener of listeners.slice()) listener(call); // a snapshot: listeners may remove themselves
+      }
+    },
+  );
 }
 
 /** observe() for a stream: the span stays open until the last delta (or an error / early return by the consumer). */
 export async function* observeStream(
-  provider: string, model: string, source: (usage: Usage) => AsyncIterable<string>,
+  provider: string,
+  model: string,
+  source: (usage: Usage) => AsyncIterable<string>,
 ): AsyncGenerator<string> {
   const span = tracer.startSpan(`chat ${model}`, {
     kind: SpanKind.CLIENT,
@@ -93,10 +113,16 @@ export async function* observeStream(
     if (usage.output_tokens !== null) span.setAttribute("gen_ai.usage.output_tokens", usage.output_tokens);
     span.end();
     const call: LlmCall = {
-      provider, model, operation: "chat", schema_name: null, input_tokens: usage.input_tokens,
-      output_tokens: usage.output_tokens, duration_ms: performance.now() - start, error,
+      provider,
+      model,
+      operation: "chat",
+      schema_name: null,
+      input_tokens: usage.input_tokens,
+      output_tokens: usage.output_tokens,
+      duration_ms: performance.now() - start,
+      error,
     };
-    for (const listener of [...listeners]) listener(call);
+    for (const listener of listeners.slice()) listener(call); // a snapshot: listeners may remove themselves
   }
 }
 
@@ -105,7 +131,8 @@ export interface Pricing {
   models: Record<string, { input_per_mtok: number; output_per_mtok: number }>;
 }
 
-export const loadPricing = (): Pricing => JSON.parse(readFileSync(join(recipesDir(), "pricing.json"), "utf-8")) as Pricing;
+export const loadPricing = (): Pricing =>
+  JSON.parse(readFileSync(join(recipesDir(), "pricing.json"), "utf-8")) as Pricing;
 
 /** USD for one call from the list prices; null if the model is not in the table or tokens are unknown. */
 export function costUsd(call: LlmCall, pricing: Pricing): number | null {
@@ -114,7 +141,13 @@ export function costUsd(call: LlmCall, pricing: Pricing): number | null {
   return (call.input_tokens * price.input_per_mtok + (call.output_tokens ?? 0) * price.output_per_mtok) / 1_000_000;
 }
 
-interface Row { calls: number; errors: number; input_tokens: number; output_tokens: number; cost_usd: number | null }
+interface Row {
+  calls: number;
+  errors: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number | null;
+}
 
 /** Collects calls while registered; summary() totals them per provider/model with an estimated cost. */
 export class UsageMeter {
@@ -124,7 +157,13 @@ export class UsageMeter {
   summary(pricing: Pricing = loadPricing()) {
     const byModel: Record<string, Row> = {};
     for (const call of this.calls) {
-      const row = (byModel[`${call.provider}/${call.model}`] ??= { calls: 0, errors: 0, input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+      const row = (byModel[`${call.provider}/${call.model}`] ??= {
+        calls: 0,
+        errors: 0,
+        input_tokens: 0,
+        output_tokens: 0,
+        cost_usd: 0,
+      });
       row.calls++;
       if (call.error) row.errors++;
       row.input_tokens += call.input_tokens ?? 0;

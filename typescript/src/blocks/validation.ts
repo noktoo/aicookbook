@@ -5,9 +5,22 @@ import { ask } from "../workflows/structured.js";
 
 const recipe = new Recipe("building-blocks/04-validation");
 
-interface Config { max_attempts: number; min_priority: number; max_priority: number }
-export interface TaskResult { task: string; completed: boolean; priority: number }
-export interface ValidationResult { status: "valid" | "invalid"; attempts: number; result: TaskResult; errors: string[] }
+interface Config {
+  max_attempts: number;
+  min_priority: number;
+  max_priority: number;
+}
+export interface TaskResult {
+  task: string;
+  completed: boolean;
+  priority: number;
+}
+export interface ValidationResult {
+  status: "valid" | "invalid";
+  attempts: number;
+  result: TaskResult;
+  errors: string[];
+}
 
 /** What the schema cannot express: non-empty text and value ranges. */
 export function validate(result: TaskResult, config: Config): string[] {

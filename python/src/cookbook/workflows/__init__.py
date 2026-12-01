@@ -1,8 +1,8 @@
 """Registry: recipe id -> run(llm, input)."""
 
 from cookbook.agents import harness, multi_agent
-from cookbook.context import web_research
 from cookbook.blocks import control, feedback, intelligence, memory, recovery, streaming, tools, validation
+from cookbook.context import web_research
 from cookbook.evals import retrieval_quality, routing_accuracy
 from cookbook.knowledge import agentic_rag, hybrid_retrieval
 from cookbook.mcp import agent as mcp_agent

@@ -28,16 +28,37 @@ def run(llm: LlmClient, input: dict[str, Any]) -> dict[str, Any]:
         if agent is None:
             return {"error": f"unknown agent: {args.get('agent')}"}, "blocked"
         # Context isolation: the subagent sees only its task, never the orchestrator's conversation
-        outcome = run_loop(llm, recipe.prompt(args["agent"]), args["task"], runtime.tools(agent["tools"]),
-                           runtime.execute, config["subagent_max_steps"])
-        delegations.append({"agent": args["agent"], "task": args["task"], "status": outcome["status"],
-                            "answer": outcome["final"], "steps": outcome["steps"], "tool_calls": outcome["tool_calls"]})
+        outcome = run_loop(
+            llm,
+            recipe.prompt(args["agent"]),
+            args["task"],
+            runtime.tools(agent["tools"]),
+            runtime.execute,
+            config["subagent_max_steps"],
+        )
+        delegations.append(
+            {
+                "agent": args["agent"],
+                "task": args["task"],
+                "status": outcome["status"],
+                "answer": outcome["final"],
+                "steps": outcome["steps"],
+                "tool_calls": outcome["tool_calls"],
+            }
+        )
         logger.info("delegate %s -> %s", args["agent"], outcome["status"])
         return {"agent": args["agent"], "status": outcome["status"], "answer": outcome["final"]}, "executed"
 
     outcome = run_loop(
-        llm, recipe.prompt("orchestrator"), input["task"], tools, execute, config["max_steps"],
-        finish="submit_report", validate=runtime.check_refund_id, reminder=recipe.prompt("reminder"),
+        llm,
+        recipe.prompt("orchestrator"),
+        input["task"],
+        tools,
+        execute,
+        config["max_steps"],
+        finish="submit_report",
+        validate=runtime.check_refund_id,
+        reminder=recipe.prompt("reminder"),
     )
     return {
         "status": outcome["status"],

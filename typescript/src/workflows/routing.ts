@@ -6,12 +6,20 @@ import type { CalendarRequestType, EventDetails, ModifyEventDetails, RoutingResu
 
 const recipe = new Recipe("workflows/02-routing");
 
-export interface RoutingInput { user_input: string; today?: string }
+export interface RoutingInput {
+  user_input: string;
+  today?: string;
+}
 
 export async function run(llm: LlmClient, input: RoutingInput): Promise<RoutingResult> {
   const today = input.today ?? todayText();
   const route = await ask<CalendarRequestType>(
-    llm, recipe, recipe.prompt("route.system"), input.user_input, "calendar_request_type");
+    llm,
+    recipe,
+    recipe.prompt("route.system"),
+    input.user_input,
+    "calendar_request_type",
+  );
   const base = { route, details: null, response: null };
 
   if (route.confidence_score < recipe.config<{ confidence_threshold: number }>().confidence_threshold) {
@@ -22,9 +30,16 @@ export async function run(llm: LlmClient, input: RoutingInput): Promise<RoutingR
   switch (route.request_type) {
     case "new_event": {
       const details = await ask<EventDetails>(
-        llm, recipe, recipe.prompt("new_event.system", { today }), route.description, "new_event_details");
+        llm,
+        recipe,
+        recipe.prompt("new_event.system", { today }),
+        route.description,
+        "new_event_details",
+      );
       return {
-        status: "handled", route, details,
+        status: "handled",
+        route,
+        details,
         response: {
           success: true,
           message: `Created new event '${details.name}' for ${details.date} with ${details.participants.join(", ")}`,
@@ -34,9 +49,16 @@ export async function run(llm: LlmClient, input: RoutingInput): Promise<RoutingR
     }
     case "modify_event": {
       const details = await ask<ModifyEventDetails>(
-        llm, recipe, recipe.prompt("modify_event.system", { today }), route.description, "modify_event_details");
+        llm,
+        recipe,
+        recipe.prompt("modify_event.system", { today }),
+        route.description,
+        "modify_event_details",
+      );
       return {
-        status: "handled", route, details,
+        status: "handled",
+        route,
+        details,
         response: {
           success: true,
           message: `Modified event '${details.event_identifier}' with the requested changes`,

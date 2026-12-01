@@ -17,7 +17,11 @@ export interface Config {
   read_max_lines: number;
 }
 
-export interface Citation { file: string; line: number; quote: string }
+export interface Citation {
+  file: string;
+  line: number;
+  quote: string;
+}
 
 function splitLines(text: string): string[] {
   const lines = text.replaceAll("\r\n", "\n").split("\n");
@@ -40,7 +44,10 @@ const isInt = (v: unknown): v is number => Number.isInteger(v);
 export class NotesTools {
   readonly root: string;
 
-  constructor(root: string, private readonly config: Config) {
+  constructor(
+    root: string,
+    private readonly config: Config,
+  ) {
     this.root = realpathSync(resolve(root));
   }
 
@@ -79,9 +86,12 @@ export class NotesTools {
     const max = maxResults ?? c.grep_default_results;
     const ctx = context ?? 0;
     if (!pattern) return { error: "pattern must not be empty" };
-    if (pattern.length > c.max_pattern_length) return { error: `pattern must be at most ${c.max_pattern_length} characters` };
-    if (!isInt(max) || max < 1 || max > c.grep_max_results) return { error: `max_results must be between 1 and ${c.grep_max_results}` };
-    if (!isInt(ctx) || ctx < 0 || ctx > c.grep_max_context) return { error: `context must be between 0 and ${c.grep_max_context}` };
+    if (pattern.length > c.max_pattern_length)
+      return { error: `pattern must be at most ${c.max_pattern_length} characters` };
+    if (!isInt(max) || max < 1 || max > c.grep_max_results)
+      return { error: `max_results must be between 1 and ${c.grep_max_results}` };
+    if (!isInt(ctx) || ctx < 0 || ctx > c.grep_max_context)
+      return { error: `context must be between 0 and ${c.grep_max_context}` };
     let rx: RegExp;
     try {
       rx = new RegExp(pattern, "i");
@@ -125,7 +135,10 @@ export class NotesTools {
     if (!isInt(count) || count < 1 || count > maxLines) return { error: `limit must be between 1 and ${maxLines}` };
     if (start > lines.length) return { error: `offset ${start} is past the end of ${path} (${lines.length} lines)` };
     const end = Math.min(start + count - 1, lines.length);
-    const content = lines.slice(start - 1, end).map((line, i) => `${start + i}: ${line}`).join("\n");
+    const content = lines
+      .slice(start - 1, end)
+      .map((line, i) => `${start + i}: ${line}`)
+      .join("\n");
     return { path, total_lines: lines.length, start, end, content };
   }
 
@@ -156,9 +169,17 @@ export class NotesTools {
       case "list_files":
         return this.listFiles((args.pattern as string | null) ?? null);
       case "grep":
-        return this.grep((args.pattern as string) ?? "", (args.max_results as number | null) ?? null, (args.context as number | null) ?? null);
+        return this.grep(
+          (args.pattern as string) ?? "",
+          (args.max_results as number | null) ?? null,
+          (args.context as number | null) ?? null,
+        );
       case "read_file":
-        return this.readFile((args.path as string) ?? "", (args.offset as number | null) ?? null, (args.limit as number | null) ?? null);
+        return this.readFile(
+          (args.path as string) ?? "",
+          (args.offset as number | null) ?? null,
+          (args.limit as number | null) ?? null,
+        );
       case "submit_answer": {
         const problems = this.verify((args.citations as Citation[]) ?? []);
         return problems.length
@@ -215,10 +236,24 @@ export async function run(llm: LlmClient, input: { question: string }): Promise<
     }
     if (final !== null) {
       const citations = final.citations.map(({ file, line, quote }) => ({ file, line, quote }));
-      return { status: "answered", answer: final.answer, citations, grounded: citations.length > 0, steps: step, tool_calls: executed };
+      return {
+        status: "answered",
+        answer: final.answer,
+        citations,
+        grounded: citations.length > 0,
+        steps: step,
+        tool_calls: executed,
+      };
     }
   }
 
   console.warn("max steps reached");
-  return { status: "max_steps_reached", answer: null, citations: [], grounded: false, steps: maxSteps, tool_calls: executed };
+  return {
+    status: "max_steps_reached",
+    answer: null,
+    citations: [],
+    grounded: false,
+    steps: maxSteps,
+    tool_calls: executed,
+  };
 }

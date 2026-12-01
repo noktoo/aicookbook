@@ -15,7 +15,11 @@ describe("hybrid retrieval", () => {
 
   it("skips code fences and numbers duplicate slugs", () => {
     const chunks = chunkMarkdown("f.md", "# T\nintro\n```\n# not a heading\n```\n## A\none\n## A\ntwo\n### Empty\n");
-    expect(chunks.map(({ id, title }) => [id, title])).toEqual([["f.md#t", "T"], ["f.md#a", "T > A"], ["f.md#a-2", "T > A"]]);
+    expect(chunks.map(({ id, title }) => [id, title])).toEqual([
+      ["f.md#t", "T"],
+      ["f.md#a", "T > A"],
+      ["f.md#a-2", "T > A"],
+    ]);
   });
 
   it("shares the text helpers", () => {
@@ -34,7 +38,15 @@ describe("hybrid retrieval", () => {
   });
 
   it("fuses ranks, not scores", () => {
-    expect(rrf([["a", "b", "c"], ["c", "a"]], 60)).toEqual(["a", "c", "b"]);
+    expect(
+      rrf(
+        [
+          ["a", "b", "c"],
+          ["c", "a"],
+        ],
+        60,
+      ),
+    ).toEqual(["a", "c", "b"]);
   });
 
   it("computes the metrics", () => {

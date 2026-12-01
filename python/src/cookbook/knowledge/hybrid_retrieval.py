@@ -93,7 +93,7 @@ class Bm25:
     def scores(self, query: list[str]) -> list[float]:
         terms = list(dict.fromkeys(query))
         result = []
-        for counts, length in zip(self.tf, self.lengths):
+        for counts, length in zip(self.tf, self.lengths, strict=True):
             score = 0.0
             for term in terms:
                 tf = counts.get(term, 0)
@@ -112,7 +112,7 @@ def _counts(tokens: list[str]) -> dict[str, int]:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
-    dot = sum(x * y for x, y in zip(a, b))
+    dot = sum(x * y for x, y in zip(a, b, strict=True))
     na = math.sqrt(sum(x * x for x in a))
     nb = math.sqrt(sum(y * y for y in b))
     return dot / (na * nb) if na and nb else 0.0
@@ -120,7 +120,7 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 def rank(ids: list[str], scores: list[float], positive_only: bool = False) -> list[str]:
     """Sort by score (descending), ties by id (ordinal)."""
-    pairs = [(s, i) for i, s in zip(ids, scores) if not positive_only or s > 0]
+    pairs = [(s, i) for i, s in zip(ids, scores, strict=True) if not positive_only or s > 0]
     return [i for _, i in sorted(pairs, key=lambda p: (-p[0], p[1]))]
 
 

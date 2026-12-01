@@ -18,6 +18,7 @@ import com.anthropic.models.messages.ToolResultBlockParam;
 import com.anthropic.models.messages.ToolUseBlockParam;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,34 +50,65 @@ public final class AnthropicLlmClient implements LlmClient {
         LOG.info(() -> "anthropic " + model + " -> " + schemaName);
 
         JsonOutputFormat.Schema.Builder schemaBuilder = JsonOutputFormat.Schema.builder();
-        schema.properties().forEach(field ->
-                schemaBuilder.putAdditionalProperty(field.getKey(), JsonValue.from(Recipe.JSON.convertValue(field.getValue(), Object.class))));
+        schema.properties()
+                .forEach(
+                        field ->
+                                schemaBuilder.putAdditionalProperty(
+                                        field.getKey(),
+                                        JsonValue.from(
+                                                Recipe.JSON.convertValue(
+                                                        field.getValue(), Object.class))));
 
-        Message message = Telemetry.observe("anthropic", model, "chat", schemaName, usage -> {
-            Message m = client.messages().create(MessageCreateParams.builder()
-                    .model(model)
-                    .maxTokens(maxTokens)
-                    .system(system)
-                    .addUserMessage(user)
-                    .outputConfig(OutputConfig.builder()
-                            .format(JsonOutputFormat.builder().schema(schemaBuilder.build()).build())
-                            .build())
-                    .build());
-            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
-            return m;
-        });
+        Message message =
+                Telemetry.observe(
+                        "anthropic",
+                        model,
+                        "chat",
+                        schemaName,
+                        usage -> {
+                            Message m =
+                                    client.messages()
+                                            .create(
+                                                    MessageCreateParams.builder()
+                                                            .model(model)
+                                                            .maxTokens(maxTokens)
+                                                            .system(system)
+                                                            .addUserMessage(user)
+                                                            .outputConfig(
+                                                                    OutputConfig.builder()
+                                                                            .format(
+                                                                                    JsonOutputFormat
+                                                                                            .builder()
+                                                                                            .schema(
+                                                                                                    schemaBuilder
+                                                                                                            .build())
+                                                                                            .build())
+                                                                            .build())
+                                                            .build());
+                            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+                            return m;
+                        });
 
         message.stopReason()
-                .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
-                .ifPresent(reason -> {
-                    throw new LlmException(schemaName + ": stop_reason=" + reason, reason.asString(), false);
-                });
+                .filter(
+                        reason ->
+                                reason.equals(StopReason.MAX_TOKENS)
+                                        || reason.equals(StopReason.REFUSAL))
+                .ifPresent(
+                        reason -> {
+                            throw new LlmException(
+                                    schemaName + ": stop_reason=" + reason,
+                                    reason.asString(),
+                                    false);
+                        });
 
-        String text = message.content().stream()
-                .flatMap(block -> block.text().stream())
-                .map(textBlock -> textBlock.text())
-                .findFirst()
-                .orElseThrow(() -> new LlmException(schemaName + ": no text block in response"));
+        String text =
+                message.content().stream()
+                        .flatMap(block -> block.text().stream())
+                        .map(textBlock -> textBlock.text())
+                        .findFirst()
+                        .orElseThrow(
+                                () -> new LlmException(schemaName + ": no text block in response"));
         try {
             return Recipe.JSON.readTree(text);
         } catch (JsonProcessingException e) {
@@ -85,35 +117,64 @@ public final class AnthropicLlmClient implements LlmClient {
     }
 
     @Override
-    public Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
+    public Chat.Turn chat(
+            String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
         LOG.info(() -> "anthropic " + model + " -> chat (" + messages.size() + " messages)");
-        MessageCreateParams.Builder params = MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+        MessageCreateParams.Builder params =
+                MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
         toAnthropic(messages).forEach(params::addMessage);
         for (Chat.ToolDefinition tool : tools == null ? List.<Chat.ToolDefinition>of() : tools) {
             Tool.InputSchema.Builder schema = Tool.InputSchema.builder();
-            tool.inputSchema().properties().forEach(field -> {
-                if (!field.getKey().equals("type")) schema.putAdditionalProperty(field.getKey(), toJsonValue(field.getValue()));
-            });
-            params.addTool(Tool.builder().name(tool.name()).description(tool.description()).inputSchema(schema.build()).build());
+            tool.inputSchema()
+                    .properties()
+                    .forEach(
+                            field -> {
+                                if (!field.getKey().equals("type"))
+                                    schema.putAdditionalProperty(
+                                            field.getKey(), toJsonValue(field.getValue()));
+                            });
+            params.addTool(
+                    Tool.builder()
+                            .name(tool.name())
+                            .description(tool.description())
+                            .inputSchema(schema.build())
+                            .build());
         }
 
-        Message message = Telemetry.observe("anthropic", model, "chat", null, usage -> {
-            Message m = client.messages().create(params.build());
-            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
-            return m;
-        });
+        Message message =
+                Telemetry.observe(
+                        "anthropic",
+                        model,
+                        "chat",
+                        null,
+                        usage -> {
+                            Message m = client.messages().create(params.build());
+                            usage.set(m.usage().inputTokens(), m.usage().outputTokens());
+                            return m;
+                        });
         message.stopReason()
-                .filter(reason -> reason.equals(StopReason.MAX_TOKENS) || reason.equals(StopReason.REFUSAL))
-                .ifPresent(reason -> {
-                    throw new LlmException("chat: stop_reason=" + reason, reason.asString(), false);
-                });
+                .filter(
+                        reason ->
+                                reason.equals(StopReason.MAX_TOKENS)
+                                        || reason.equals(StopReason.REFUSAL))
+                .ifPresent(
+                        reason -> {
+                            throw new LlmException(
+                                    "chat: stop_reason=" + reason, reason.asString(), false);
+                        });
 
         StringBuilder text = new StringBuilder();
         List<Chat.ToolCall> calls = new ArrayList<>();
         for (ContentBlock block : message.content()) {
             block.text().ifPresent(t -> text.append(t.text()));
-            block.toolUse().ifPresent(use ->
-                    calls.add(new Chat.ToolCall(use.id(), use.name(), Recipe.JSON.valueToTree(use._input()))));
+            block.toolUse()
+                    .ifPresent(
+                            use ->
+                                    calls.add(
+                                            new Chat.ToolCall(
+                                                    use.id(),
+                                                    use.name(),
+                                                    Recipe.JSON.valueToTree(use._input()))));
         }
         return new Chat.Turn(text.isEmpty() ? null : text.toString(), calls);
     }
@@ -121,31 +182,59 @@ public final class AnthropicLlmClient implements LlmClient {
     @Override
     public void streamText(String system, List<Chat.Message> messages, Consumer<String> onDelta) {
         LOG.info(() -> "anthropic " + model + " -> stream (" + messages.size() + " messages)");
-        MessageCreateParams.Builder params = MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
+        MessageCreateParams.Builder params =
+                MessageCreateParams.builder().model(model).maxTokens(maxTokens).system(system);
         toAnthropic(messages).forEach(params::addMessage);
-        Telemetry.observe("anthropic", model, "chat", null, usage -> {
-            Long[] input = {null};
-            try (StreamResponse<RawMessageStreamEvent> stream = client.messages().createStreaming(params.build())) {
-                stream.stream().forEach(event -> {
-                    event.messageStart().ifPresent(start -> input[0] = start.message().usage().inputTokens());
-                    event.contentBlockDelta().flatMap(block -> block.delta().text()).ifPresent(text -> onDelta.accept(text.text()));
-                    event.messageDelta().ifPresent(delta -> usage.set(input[0], delta.usage().outputTokens()));
+        Telemetry.observe(
+                "anthropic",
+                model,
+                "chat",
+                null,
+                usage -> {
+                    Long[] input = {null};
+                    try (StreamResponse<RawMessageStreamEvent> stream =
+                            client.messages().createStreaming(params.build())) {
+                        stream.stream()
+                                .forEach(
+                                        event -> {
+                                            event.messageStart()
+                                                    .ifPresent(
+                                                            start ->
+                                                                    input[0] =
+                                                                            start.message()
+                                                                                    .usage()
+                                                                                    .inputTokens());
+                                            event.contentBlockDelta()
+                                                    .flatMap(block -> block.delta().text())
+                                                    .ifPresent(text -> onDelta.accept(text.text()));
+                                            event.messageDelta()
+                                                    .ifPresent(
+                                                            delta ->
+                                                                    usage.set(
+                                                                            input[0],
+                                                                            delta.usage()
+                                                                                    .outputTokens()));
+                                        });
+                    }
+                    return null;
                 });
-            }
-            return null;
-        });
     }
 
-    /** Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results share one user turn. */
+    /**
+     * Neutral messages -> Anthropic: tool calls become tool_use blocks, consecutive tool results
+     * share one user turn.
+     */
     private static List<MessageParam> toAnthropic(List<Chat.Message> messages) {
         List<MessageParam> result = new ArrayList<>();
         List<ContentBlockParam> toolResults = new ArrayList<>();
         for (Chat.Message message : messages) {
             if (message.role().equals("tool")) {
-                toolResults.add(ContentBlockParam.ofToolResult(ToolResultBlockParam.builder()
-                        .toolUseId(message.toolCallId())
-                        .content(message.content() == null ? "" : message.content())
-                        .build()));
+                toolResults.add(
+                        ContentBlockParam.ofToolResult(
+                                ToolResultBlockParam.builder()
+                                        .toolUseId(message.toolCallId())
+                                        .content(message.content() == null ? "" : message.content())
+                                        .build()));
                 continue;
             }
             if (!toolResults.isEmpty()) {
@@ -154,21 +243,30 @@ public final class AnthropicLlmClient implements LlmClient {
             }
             if (message.hasToolCalls()) {
                 List<ContentBlockParam> blocks = new ArrayList<>();
-                if (message.content() != null && !message.content().isEmpty()) blocks.add(ContentBlockParam.ofText(message.content()));
+                if (message.content() != null && !message.content().isEmpty())
+                    blocks.add(ContentBlockParam.ofText(message.content()));
                 for (Chat.ToolCall call : message.toolCalls()) {
                     ToolUseBlockParam.Input.Builder input = ToolUseBlockParam.Input.builder();
                     toJsonValueMap(call.arguments()).forEach(input::putAdditionalProperty);
-                    blocks.add(ContentBlockParam.ofToolUse(ToolUseBlockParam.builder()
-                            .id(call.id()).name(call.name()).input(input.build()).build()));
+                    blocks.add(
+                            ContentBlockParam.ofToolUse(
+                                    ToolUseBlockParam.builder()
+                                            .id(call.id())
+                                            .name(call.name())
+                                            .input(input.build())
+                                            .build()));
                 }
                 result.add(MessageParam.ofAssistantOfContentBlockParams(blocks));
             } else if (message.role().equals("assistant")) {
-                result.add(MessageParam.ofAssistant(message.content() == null ? "" : message.content()));
+                result.add(
+                        MessageParam.ofAssistant(
+                                message.content() == null ? "" : message.content()));
             } else {
                 result.add(MessageParam.ofUser(message.content() == null ? "" : message.content()));
             }
         }
-        if (!toolResults.isEmpty()) result.add(MessageParam.ofUserOfContentBlockParams(List.copyOf(toolResults)));
+        if (!toolResults.isEmpty())
+            result.add(MessageParam.ofUserOfContentBlockParams(List.copyOf(toolResults)));
         return result;
     }
 
@@ -185,7 +283,9 @@ public final class AnthropicLlmClient implements LlmClient {
     /** Anthropic has no embeddings API; the factory pairs it with another embedder. */
     @Override
     public List<double[]> embed(List<String> texts) {
-        throw new LlmException("Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
-                "embeddings_unsupported", false);
+        throw new LlmException(
+                "Anthropic has no embeddings API: set EMBEDDING_PROVIDER=openai, ollama or hash",
+                "embeddings_unsupported",
+                false);
     }
 }

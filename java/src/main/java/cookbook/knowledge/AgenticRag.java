@@ -4,10 +4,12 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import cookbook.Chat;
 import cookbook.LlmClient;
 import cookbook.Recipe;
 import cookbook.blocks.Tools.ExecutedTool;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -25,8 +27,8 @@ import java.util.regex.PatternSyntaxException;
 import java.util.stream.Stream;
 
 /**
- * Agentic RAG: the model searches the notes itself (list_files, grep, read_file) and submits a cited answer.
- * Spec: recipes/knowledge/agentic-rag
+ * Agentic RAG: the model searches the notes itself (list_files, grep, read_file) and submits a
+ * cited answer. Spec: recipes/knowledge/agentic-rag
  */
 public final class AgenticRag {
     private static final Logger LOG = Logger.getLogger(AgenticRag.class.getName());
@@ -35,14 +37,30 @@ public final class AgenticRag {
     private AgenticRag() {}
 
     public record Input(String question) {}
+
     public record Citation(String file, int line, String quote) {}
-    public record Result(String status, String answer, List<Citation> citations, boolean grounded, int steps,
-                         List<ExecutedTool> toolCalls) {}
 
-    public record Config(String notesDir, int maxSteps, int maxPatternLength, int grepDefaultResults,
-                         int grepMaxResults, int grepMaxContext, int readMaxLines) {}
+    public record Result(
+            String status,
+            String answer,
+            List<Citation> citations,
+            boolean grounded,
+            int steps,
+            List<ExecutedTool> toolCalls) {}
 
-    /** The tools over one notes folder. Every result is a JSON object; errors are {"error"}, never exceptions. */
+    public record Config(
+            String notesDir,
+            int maxSteps,
+            int maxPatternLength,
+            int grepDefaultResults,
+            int grepMaxResults,
+            int grepMaxContext,
+            int readMaxLines) {}
+
+    /**
+     * The tools over one notes folder. Every result is a JSON object; errors are {"error"}, never
+     * exceptions.
+     */
     public static final class NotesTools {
         private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s+");
         private final Path root;
@@ -62,14 +80,19 @@ public final class AgenticRag {
         }
 
         private static List<String> splitLines(String text) {
-            List<String> lines = new ArrayList<>(Arrays.asList(text.replace("\r\n", "\n").split("\n", -1)));
-            if (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) lines.remove(lines.size() - 1);
+            List<String> lines =
+                    new ArrayList<>(Arrays.asList(text.replace("\r\n", "\n").split("\n", -1)));
+            if (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty())
+                lines.remove(lines.size() - 1);
             return lines;
         }
 
         // Markdown emphasis and code marks are ignored when comparing quotes
         private static String normalize(String text) {
-            return WHITESPACE.matcher(text.replace("*", "").replace("`", "")).replaceAll(" ").strip();
+            return WHITESPACE
+                    .matcher(text.replace("*", "").replace("`", ""))
+                    .replaceAll(" ")
+                    .strip();
         }
 
         private static Pattern globRegex(String pattern) {
@@ -77,12 +100,16 @@ public final class AgenticRag {
             for (char c : pattern.toCharArray()) {
                 body.append(c == '*' ? ".*" : c == '?' ? "." : Pattern.quote(String.valueOf(c)));
             }
-            return Pattern.compile("^" + body + "$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+            return Pattern.compile(
+                    "^" + body + "$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         }
 
         private List<String> files() {
             try (Stream<Path> paths = Files.list(root)) {
-                return paths.filter(Files::isRegularFile).map(p -> p.getFileName().toString()).sorted().toList();
+                return paths.filter(Files::isRegularFile)
+                        .map(p -> p.getFileName().toString())
+                        .sorted()
+                        .toList();
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
@@ -112,8 +139,10 @@ public final class AgenticRag {
 
         private Lines readLines(String path) {
             Path target = resolvePath(path);
-            if (target == null) return new Lines(null, error("path is outside the notes directory: " + path));
-            if (!Files.isRegularFile(target)) return new Lines(null, error("file not found: " + path));
+            if (target == null)
+                return new Lines(null, error("path is outside the notes directory: " + path));
+            if (!Files.isRegularFile(target))
+                return new Lines(null, error("file not found: " + path));
             return new Lines(read(target), null);
         }
 
@@ -134,7 +163,8 @@ public final class AgenticRag {
             int ctx = context != null ? context : 0;
             if (pattern == null || pattern.isEmpty()) return error("pattern must not be empty");
             if (pattern.length() > config.maxPatternLength()) {
-                return error("pattern must be at most " + config.maxPatternLength() + " characters");
+                return error(
+                        "pattern must be at most " + config.maxPatternLength() + " characters");
             }
             if (max < 1 || max > config.grepMaxResults()) {
                 return error("max_results must be between 1 and " + config.grepMaxResults());
@@ -163,7 +193,9 @@ public final class AgenticRag {
                 }
                 Set<Integer> emitted = new HashSet<>();
                 for (int i : hits) {
-                    for (int j = Math.max(0, i - ctx); j <= Math.min(lines.size() - 1, i + ctx); j++) {
+                    for (int j = Math.max(0, i - ctx);
+                            j <= Math.min(lines.size() - 1, i + ctx);
+                            j++) {
                         if (!emitted.add(j)) continue;
                         String sep = hits.contains(j) ? ":" : "-";
                         String text = lines.get(j).strip();
@@ -183,14 +215,23 @@ public final class AgenticRag {
             if (read.error() != null) return read.error();
             List<String> lines = read.lines();
             if (start < 1) return error("offset must be 1 or greater");
-            if (count < 1 || count > maxLines) return error("limit must be between 1 and " + maxLines);
+            if (count < 1 || count > maxLines)
+                return error("limit must be between 1 and " + maxLines);
             if (start > lines.size()) {
-                return error("offset " + start + " is past the end of " + path + " (" + lines.size() + " lines)");
+                return error(
+                        "offset "
+                                + start
+                                + " is past the end of "
+                                + path
+                                + " ("
+                                + lines.size()
+                                + " lines)");
             }
             int end = Math.min(start + count - 1, lines.size());
             List<String> numbered = new ArrayList<>();
             for (int n = start; n <= end; n++) numbered.add(n + ": " + lines.get(n - 1));
-            return Recipe.JSON.createObjectNode()
+            return Recipe.JSON
+                    .createObjectNode()
                     .put("path", path)
                     .put("total_lines", lines.size())
                     .put("start", start)
@@ -205,8 +246,11 @@ public final class AgenticRag {
                 Citation citation = citations.get(index);
                 String reason = check(citation);
                 if (reason != null) {
-                    problems.addObject().put("index", index).put("file", citation.file())
-                            .put("line", citation.line()).put("reason", reason);
+                    problems.addObject()
+                            .put("index", index)
+                            .put("file", citation.file())
+                            .put("line", citation.line())
+                            .put("reason", reason);
                 }
             }
             return problems;
@@ -221,7 +265,12 @@ public final class AgenticRag {
             int line = citation.line();
             if (line < 1 || line > lines.size()) return "line out of range";
             int span = citation.quote().strip().split("\n", -1).length;
-            String window = normalize(String.join(" ", lines.subList(line - 1, Math.min(lines.size(), line - 1 + span))));
+            String window =
+                    normalize(
+                            String.join(
+                                    " ",
+                                    lines.subList(
+                                            line - 1, Math.min(lines.size(), line - 1 + span))));
             return window.contains(quote) ? null : "quote not found at that line";
         }
 
@@ -238,16 +287,28 @@ public final class AgenticRag {
         public ObjectNode execute(String name, JsonNode args) {
             return switch (name) {
                 case "list_files" -> listFiles(text(args, "pattern"));
-                case "grep" -> grep(text(args, "pattern"), integer(args, "max_results"), integer(args, "context"));
-                case "read_file" -> readFile(text(args, "path"), integer(args, "offset"), integer(args, "limit"));
+                case "grep" ->
+                        grep(
+                                text(args, "pattern"),
+                                integer(args, "max_results"),
+                                integer(args, "context"));
+                case "read_file" ->
+                        readFile(
+                                text(args, "path"),
+                                integer(args, "offset"),
+                                integer(args, "limit"));
                 case "submit_answer" -> {
                     JsonNode list = args.get("citations");
-                    List<Citation> citations = list != null && list.isArray()
-                            ? Recipe.JSON.convertValue(list, new TypeReference<List<Citation>>() {})
-                            : List.of();
+                    List<Citation> citations =
+                            list != null && list.isArray()
+                                    ? Recipe.JSON.convertValue(
+                                            list, new TypeReference<List<Citation>>() {})
+                                    : List.of();
                     ArrayNode problems = verify(citations);
-                    if (problems.isEmpty()) yield Recipe.JSON.createObjectNode().put("accepted", true);
-                    ObjectNode error = error("some citations could not be verified; fix or drop them");
+                    if (problems.isEmpty())
+                        yield Recipe.JSON.createObjectNode().put("accepted", true);
+                    ObjectNode error =
+                            error("some citations could not be verified; fix or drop them");
                     error.set("unverified", problems);
                     yield error;
                 }
@@ -264,8 +325,10 @@ public final class AgenticRag {
     public static Result run(LlmClient llm, Input input) {
         NotesTools notes = tools();
         String system = RECIPE.prompt("system");
-        List<Chat.ToolDefinition> definitions = Recipe.JSON.convertValue(
-                RECIPE.readAsset("tools.json"), new TypeReference<List<Chat.ToolDefinition>>() {});
+        List<Chat.ToolDefinition> definitions =
+                Recipe.JSON.convertValue(
+                        RECIPE.readAsset("tools.json"),
+                        new TypeReference<List<Chat.ToolDefinition>>() {});
         int maxSteps = RECIPE.config(Config.class).maxSteps();
         List<Chat.Message> messages = new ArrayList<>(List.of(Chat.Message.user(input.question())));
         List<ExecutedTool> executed = new ArrayList<>();
@@ -274,7 +337,8 @@ public final class AgenticRag {
             Chat.Turn turn = llm.chat(system, messages, definitions);
             if (turn.toolCalls().isEmpty()) {
                 // Prose instead of the answer tool: ask once more for the structured, cited answer
-                String text = turn.text() == null || turn.text().isEmpty() ? "(no answer)" : turn.text();
+                String text =
+                        turn.text() == null || turn.text().isEmpty() ? "(no answer)" : turn.text();
                 messages.add(Chat.Message.assistant(text));
                 messages.add(Chat.Message.user(RECIPE.prompt("reminder")));
                 continue;
@@ -285,20 +349,37 @@ public final class AgenticRag {
             for (Chat.ToolCall call : turn.toolCalls()) {
                 ObjectNode result = notes.execute(call.name(), call.arguments());
                 int current = step;
-                LOG.info(() -> "step " + current + ": " + call.name() + "(" + call.arguments() + ") -> " + result);
+                LOG.info(
+                        () ->
+                                "step "
+                                        + current
+                                        + ": "
+                                        + call.name()
+                                        + "("
+                                        + call.arguments()
+                                        + ") -> "
+                                        + result);
                 executed.add(new ExecutedTool(call.name(), call.arguments(), result));
                 messages.add(Chat.Message.toolResult(call.id(), result.toString()));
-                if (call.name().equals("submit_answer") && result.has("accepted") && answer == null) answer = call.arguments();
+                if (call.name().equals("submit_answer") && result.has("accepted") && answer == null)
+                    answer = call.arguments();
             }
             if (answer != null) {
-                List<Citation> citations = Recipe.JSON.convertValue(
-                        answer.get("citations"), new TypeReference<List<Citation>>() {});
-                return new Result("answered", answer.get("answer").asText(), citations, !citations.isEmpty(), step,
+                List<Citation> citations =
+                        Recipe.JSON.convertValue(
+                                answer.get("citations"), new TypeReference<List<Citation>>() {});
+                return new Result(
+                        "answered",
+                        answer.get("answer").asText(),
+                        citations,
+                        !citations.isEmpty(),
+                        step,
                         List.copyOf(executed));
             }
         }
 
         LOG.warning("max steps reached");
-        return new Result("max_steps_reached", null, List.of(), false, maxSteps, List.copyOf(executed));
+        return new Result(
+                "max_steps_reached", null, List.of(), false, maxSteps, List.copyOf(executed));
     }
 }

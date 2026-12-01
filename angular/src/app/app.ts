@@ -23,7 +23,9 @@ export class App {
   protected readonly streamed = signal<string | null>(null);
   private subscription?: Subscription;
 
-  protected readonly selected = computed(() => this.recipes().find((r) => r.id === this.selectedId()) ?? null);
+  protected readonly selected = computed(
+    () => this.recipes().find((r) => r.id === this.selectedId()) ?? null,
+  );
 
   constructor() {
     this.api.listRecipes().subscribe({

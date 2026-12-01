@@ -40,7 +40,8 @@ public static class MultiAgent
             Console.Error.WriteLine($"delegate {agentName} -> {outcome.Status}");
             return (new JsonObject
             {
-                ["agent"] = agentName, ["status"] = outcome.Status,
+                ["agent"] = agentName,
+                ["status"] = outcome.Status,
                 ["answer"] = outcome.Final is { } final ? JsonNode.Parse(final.GetRawText()) : null,
             }, "executed");
         }

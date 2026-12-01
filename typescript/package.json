@@ -11,7 +11,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "cookbook": "tsx src/cli.ts",
-    "serve": "tsx src/server.ts"
+    "serve": "tsx src/server.ts",
+    "lint": "oxlint --deny-warnings src test && prettier --check src test",
+    "format": "prettier --write src test"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -22,6 +24,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

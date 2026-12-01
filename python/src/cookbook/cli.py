@@ -1,9 +1,9 @@
 """Run a recipe against a real provider.
 
-    uv run cookbook 01-prompt-chaining                        # uses the first fixture input
-    uv run cookbook 02-routing '{"user_input": "Move my 1:1 to Friday"}'
-    uv run cookbook eval-routing-accuracy                     # runs the golden set
-    LLM_PROVIDER=openai uv run cookbook 03-parallelization
+uv run cookbook 01-prompt-chaining                        # uses the first fixture input
+uv run cookbook 02-routing '{"user_input": "Move my 1:1 to Friday"}'
+uv run cookbook eval-routing-accuracy                     # runs the golden set
+LLM_PROVIDER=openai uv run cookbook 03-parallelization
 """
 
 from __future__ import annotations

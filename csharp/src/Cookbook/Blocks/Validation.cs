@@ -37,7 +37,8 @@ public static class Validation
             // Repair: same input, plus what was wrong
             user = Recipe.Prompt("retry.user", new Dictionary<string, object>
             {
-                ["input"] = input.Input, ["errors"] = string.Join("; ", errors),
+                ["input"] = input.Input,
+                ["errors"] = string.Join("; ", errors),
             });
         }
         return new ValidationResult("invalid", config.MaxAttempts, result, errors);

@@ -2,7 +2,10 @@
 
 /** Lowercase, split on anything that is not an ASCII letter or digit, drop empty pieces. */
 export function tokenize(text: string): string[] {
-  return text.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 0);
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 0);
 }
 
 export function fnv1a32(text: string): number {

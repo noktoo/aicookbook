@@ -10,7 +10,9 @@ export function stream(llm: LlmClient, input: { prompt: string }): AsyncIterable
 }
 
 export async function run(
-  llm: LlmClient, input: { prompt: string }, onDelta?: (delta: string) => void,
+  llm: LlmClient,
+  input: { prompt: string },
+  onDelta?: (delta: string) => void,
 ): Promise<{ answer: string; chunks: number }> {
   const parts: string[] = [];
   for await (const delta of stream(llm, input)) {

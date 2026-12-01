@@ -6,7 +6,7 @@ import json
 import os
 import re
 from datetime import date
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 from typing import Any
 
@@ -61,12 +61,24 @@ def today_text(value: date | None = None) -> str:
     """Formats a date like 'Monday, November 30, 2026' (locale independent)."""
     d = value or date.today()
     days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    months = ["January", "February", "March", "April", "May", "June", "July",
-              "August", "September", "October", "November", "December"]
+    months = [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December",
+    ]
     return f"{days[d.weekday()]}, {months[d.month - 1]} {d.day}, {d.year}"
 
 
-@lru_cache(maxsize=None)
+@cache
 def _read(path: Path) -> str:
     return path.read_text("utf-8")
 

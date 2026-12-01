@@ -1,6 +1,7 @@
 package cookbook;
 
 import com.fasterxml.jackson.databind.JsonNode;
+
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Deque;
@@ -11,9 +12,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
 /**
- * Replays canned responses: by schema name for completeJson, under "chat" for chat. An array is replayed
- * item by item. An item {"$error": code} throws LlmException(code); overloaded, rate_limited and timeout
- * are retryable. Thread-safe.
+ * Replays canned responses: by schema name for completeJson, under "chat" for chat. An array is
+ * replayed item by item. An item {"$error": code} throws LlmException(code); overloaded,
+ * rate_limited and timeout are retryable. Thread-safe.
  */
 public final class MockLlmClient implements LlmClient {
 
@@ -24,12 +25,16 @@ public final class MockLlmClient implements LlmClient {
     private final List<List<Chat.Message>> chatCalls = new CopyOnWriteArrayList<>();
 
     public MockLlmClient(JsonNode responses) {
-        responses.properties().forEach(entry -> {
-            Deque<JsonNode> queue = new ArrayDeque<>();
-            if (entry.getValue().isArray()) entry.getValue().forEach(item -> queue.add(item.deepCopy()));
-            else queue.add(entry.getValue().deepCopy());
-            queues.put(entry.getKey(), queue);
-        });
+        responses
+                .properties()
+                .forEach(
+                        entry -> {
+                            Deque<JsonNode> queue = new ArrayDeque<>();
+                            if (entry.getValue().isArray())
+                                entry.getValue().forEach(item -> queue.add(item.deepCopy()));
+                            else queue.add(entry.getValue().deepCopy());
+                            queues.put(entry.getKey(), queue);
+                        });
     }
 
     public List<Call> calls() {
@@ -42,11 +47,13 @@ public final class MockLlmClient implements LlmClient {
 
     private synchronized JsonNode next(String key) {
         Deque<JsonNode> queue = queues.get(key);
-        if (queue == null || queue.isEmpty()) throw new LlmException("mock: no (more) responses for '" + key + "'");
+        if (queue == null || queue.isEmpty())
+            throw new LlmException("mock: no (more) responses for '" + key + "'");
         JsonNode item = queue.poll();
         if (item.isObject() && item.has("$error")) {
             String code = item.get("$error").asText();
-            throw new LlmException("mock error: " + code, code, LlmException.RETRYABLE_CODES.contains(code));
+            throw new LlmException(
+                    "mock error: " + code, code, LlmException.RETRYABLE_CODES.contains(code));
         }
         return item;
     }
@@ -58,7 +65,8 @@ public final class MockLlmClient implements LlmClient {
     }
 
     @Override
-    public Chat.Turn chat(String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
+    public Chat.Turn chat(
+            String system, List<Chat.Message> messages, List<Chat.ToolDefinition> tools) {
         calls.add(new Call("chat", system, messages.toString()));
         chatCalls.add(List.copyOf(messages));
         return Recipe.JSON.convertValue(next("chat"), Chat.Turn.class);
